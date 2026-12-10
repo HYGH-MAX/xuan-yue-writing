@@ -9011,6 +9011,25 @@ document.getElementById("edExportWord").addEventListener("click", async function
 /* 启动后拉取真实统计 */
 setTimeout(loadStatsData, 400);
 
+/* ===== 打赏作者入口 ===== */
+(function(){
+  function bindReward(){
+  var entry = document.getElementById("rewardEntry");
+  var mask = document.getElementById("rewardMask");
+  var closeBtn = document.getElementById("rewardClose");
+  if(entry && mask){
+    entry.addEventListener("click", function(){ mask.classList.add("show"); });
+    mask.addEventListener("click", function(e){ if(e.target === mask) mask.classList.remove("show"); });
+  }
+  if(closeBtn && mask){ closeBtn.addEventListener("click", function(){ mask.classList.remove("show"); }); }
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape" && mask && mask.classList.contains("show")) mask.classList.remove("show");
+  });
+  }
+  if(document.readyState === "loading"){ document.addEventListener("DOMContentLoaded", bindReward); }
+  else { bindReward(); }
+})();
+
 /* 软件打开后自动在后台学习（不阻塞界面，素材有改动才重学） */
 (function(){
   function boot(){

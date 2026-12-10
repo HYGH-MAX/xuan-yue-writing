@@ -162,6 +162,20 @@ input{font-family:inherit}
 
 .sidebar-foot{margin-top:auto;padding:10px 6px 2px;font-size:11px;color:var(--ink-3);border-top:1px solid var(--line)}
 
+.reward-entry{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-bottom:9px;padding:7px 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);color:var(--ink-2);font-size:12px;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+
+.reward-entry:hover{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
+
+.side-ver{text-align:center}
+
+.reward-modal{width:340px}
+
+.reward-body{display:flex;flex-direction:column;align-items:center;gap:10px;padding:4px 0 6px}
+
+.reward-qr{width:220px;height:220px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff}
+
+.reward-tip{font-size:12px;line-height:1.7;color:var(--ink-3);text-align:center}
+
 .conn-panel{display:flex;flex-direction:column;gap:6px;padding:4px 0 12px;border-bottom:1px solid var(--line)}
 
 .conn-item{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
@@ -1697,6 +1711,14 @@ body.ed-batch-on .ed-ch-check{opacity:1}
     </nav>
 
     <div class="sidebar-foot">
+
+      <button class="reward-entry" id="rewardEntry" title="喜欢这个小工具？请作者喝杯咖啡">
+
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-9.7A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 3.2c0 5.1-7.5 9.7-7.5 9.7z"/></svg>
+
+        <span>打赏作者</span>
+
+      </button>
 
       <div class="side-ver">炫阅写作 v0.6.33 · 本地版</div>
 
@@ -3622,7 +3644,31 @@ body.ed-batch-on .ed-ch-check{opacity:1}
 
 <script src="assets/app.js"></script>
 
+<!-- ===== 打赏作者 ===== -->
 
+<div class="modal-mask" id="rewardMask">
+
+  <div class="modal reward-modal">
+
+    <h2>打赏作者</h2>
+
+    <div class="reward-body">
+
+      <img class="reward-qr" src="assets/reward-qr.png" alt="微信收款二维码">
+
+      <div class="reward-tip">微信扫一扫，金额随意。<br>你的支持是这个本地小工具继续做下去的动力。</div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="rewardClose">关闭</button>
+
+    </div>
+
+  </div>
+
+</div>
 
 
 
