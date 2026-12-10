@@ -3406,6 +3406,33 @@ document.getElementById("aiFlowGenTopics").addEventListener("click", async funct
   renderAiFlowTopics();
   aiFlowStatus("已生成 " + p.topic.options.length + " 个选题方向：可直接修改、可重新生成，点「选用」进入设定");
 });
+/* v0.6.36：把参考例文按自然段切开，用于 1:1 / 高仿 的逐段对照 */
+function aiFlowExampleParas(){
+  var p = aiFlowPlan();
+  if(!p || !p.examples || !p.examples.length) return [];
+  var txt = String((p.examples[0] && p.examples[0].text) || "").replace(/\r/g, "");
+  if(!txt.trim()) return [];
+  return txt.split(/\n\s*\n/).map(function(x){
+    return x.replace(/[ \t]+/g, " ").replace(/^\s+|\s+$/g, "");
+  }).filter(Boolean);
+}
+/* 逐段骨架：每段给开头原文 + 字数，模型才知道第 N 段对应哪一段 */
+function aiFlowExampleMap(p){
+  var mode = (p && p.mode) || aiFlowMode || "original";
+  if(mode === "original" || edType === "drama") return "";
+  var paras = aiFlowExampleParas();
+  if(paras.length < 3) return "";
+  var cap = mode === "exact" ? 5000 : 3000;
+  var cut = mode === "exact" ? 200 : 150;
+  var lines = [], used = 0;
+  paras.forEach(function(x, i){
+    var one = "段" + (i + 1) + "（约" + countText(x) + "字）：" + (x.length > cut ? x.slice(0, cut) + "…" : x);
+    if(used + one.length > cap) return;
+    lines.push(one);
+    used += one.length;
+  });
+  return "【参考例文逐段骨架（" + (mode === "exact" ? "1:1" : "高仿") + " 对照用，全文共 " + paras.length + " 段，下面是前 " + lines.length + " 段）】\n" + lines.join("\n");
+}
 function aiFlowExamplesText(){
   var p = aiFlowPlan();
   if(!p || !p.examples || !p.examples.length) return "";
@@ -4405,6 +4432,22 @@ function aiFlowBuildBase(p, opts){
   parts.push(aiFlowChannelRule(p && p.channel));
   var ex = aiFlowExamplesText();
   if(ex) parts.push("【参考例文】\n" + ex + "\n（例文来自另一个设定和题材：只借鉴其写法、结构、节奏与情绪曲线；例文里的器物、职业、场景、称谓必须换成当前世界观里成立的对应物，尤其不许把例文里的现代物件（屏幕、手机、二维码、微信等）搬进仙侠 / 古代 / 异世设定。禁止复制或照搬例文中的句子）");
+  var __exParas = (edType !== "drama") ? aiFlowExampleParas() : [];
+  var __emap = aiFlowExampleMap(p);
+  if(__emap) parts.push(__emap);
+  if(edType === "short" && __exParas.length >= 3){
+    var __modeT = (p && p.mode) || aiFlowMode || "original";
+    if(__modeT !== "original"){
+      var __perSecT = Math.max(200, aiFlowShortChapterChars(p));
+      var __twT = parseInt((p && (p.targetWords || p.shortTotal)) || 0, 10) || 8000;
+      var __secsT = Math.max(2, Math.min(40, Math.round(__twT / __perSecT)));
+      var __eachT = Math.max(1, Math.round(__exParas.length / __secsT));
+      parts.push("【" + (__modeT === "exact" ? "1:1 对照规矩" : "高仿对照规矩") + "（硬性）】参考例文共 " + __exParas.length + " 段，本次正文 " + __secsT + " 节，平均每节约对应例文 " + __eachT + " 段。"
+        + "必须按例文的段落顺序一一往下走：例文这一段在做什么（开场 / 对话 / 动作 / 转折 / 钩子），你这一节就做同一件事；"
+        + "不许跳段、不许把两三段挤成一句话带过、不许自己加例文里没有的桥段、不许把例文后面段落的情节提前挪上来。"
+        + "段落长短照例文的节奏来：例文那段只有一句话就写成一句话，例文那段长你就写长，不要统一拉平。");
+    }
+  }
   var tplBlock = aiFlowTplBlock();
   if(tplBlock) parts.push(tplBlock);
   return parts.join("\n\n");
@@ -4931,7 +4974,10 @@ async function aiFlowGenBody(){
         shortSys += "细纲现在有 " + chs.length + " 条，与 " + __wantSec + " 节不一致时一律以 " + __wantSec + " 节为准：相邻细纲合并进同一节，或一条细纲拆成两节，不要按细纲条数决定节数。";
       }
       shortSys += "每一节约等于一个小场景，节与节之间要有推进感；整篇不许中断、不许停在半截。";
-      shortSys += "整篇保持同一叙述人称与口吻，段落长度统一；每一段只推进当前场景，不要在一段里跳时间、跳地点、换人。";
+      var __sysMode = (p && p.mode) || aiFlowMode || "original";
+      shortSys += (__sysMode === "original")
+        ? "整篇保持同一叙述人称与口吻，段落长度统一；每一段只推进当前场景，不要在一段里跳时间、跳地点、换人。"
+        : "整篇保持同一叙述人称与口吻；段落长短照参考例文的节奏来，该短就短、该长就长，不要统一拉平；每一段只推进当前场景，不要在一段里跳时间、跳地点、换人。";
       /* 按「还差多少字」循环补写：模型每段实际写不足目标时继续要，直到凑够正文字数 */
       while(written < total - 80 && round < maxRound && !aiFlowStop){
         round++;
@@ -4954,6 +5000,15 @@ async function aiFlowGenBody(){
             + "\n\n【续写要求】接着上面的正文往下写，本次约 " + ask + " 字。"
             + "**衔接硬规矩**：① 第一句必须紧接锚点最后一句的动作或台词往下走，不许重新开场、不许重新介绍人物、不许换镜头；② 人称、时态、语气、段落长短与上文保持一致；③ 不许重述已经发生的事，不许把上一段结尾换个说法再写一遍；④ 确实要换场景，先用一两句过渡（时间 / 地点 / 人物动作）交代清楚，不许硬切。" + tailNote
             + "正文目标 " + total + " 字，现在已经写了约 " + written + " 字，还差约 " + need + " 字，这次至少要写 " + ask + " 字，不要提前结束。**只输出正文续写部分**，不要重复导语、不要再输出【导语】【正文】这类标记；**续写里不要写任何节号、不要重新从 1 开始编号**。";
+        }
+        var __modeNow = (p && p.mode) || aiFlowMode || "original";
+        if(__modeNow !== "original" && edType === "short" && !aiFlowStop){
+          var __exN2 = aiFlowExampleParas().length;
+          if(__exN2 >= 3){
+            var __fromP = Math.max(1, Math.min(__exN2, Math.floor(__exN2 * written / Math.max(1, total)) + 1));
+            var __toP = Math.max(__fromP, Math.min(__exN2, Math.round(__exN2 * Math.min(1, (written + ask) / Math.max(1, total)))));
+            usr += "\n\n【例文对照进度】这次续写对应参考例文第 " + __fromP + "~" + __toP + " 段（全文共 " + __exN2 + " 段）：照这些段的功能与顺序写，别提前用后面段的情节。";
+          }
         }
         var r = await aiChatOnce(cfg, shortSys, usr, maxTok);
         if((!r || !r.ok) && aiFlowIsTimeoutErr(r && r.error) && ask > 400){
