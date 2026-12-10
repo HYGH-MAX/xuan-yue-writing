@@ -4695,6 +4695,98 @@ function aiFlowShortSections(t, want){
   return out.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\s+|\s+$/g, "");
 }
 
+/* v0.6.34：把整篇正文按「目标节数」重排——模型自己分节乱、节数不对时，一律按字数均分重排 */
+function aiFlowShortChopLong(p, max){
+  var out = [], rest = String(p || "");
+  var guard = 0;
+  while(rest && countText(stripTags(rest)) > max && guard++ < 200){
+    var len = countText(stripTags(rest)) || 1;
+    var cut = Math.max(80, Math.floor(rest.length * max / len));
+    var idx = -1, m;
+    var re = /[。！？…]/g;
+    while((m = re.exec(rest))){
+      if(m.index >= cut && m.index <= cut + 240){ idx = m.index; break; }
+    }
+    if(idx < 0) idx = Math.min(rest.length - 1, cut);
+    out.push(rest.slice(0, idx + 1).trim());
+    rest = rest.slice(idx + 1).trim();
+  }
+  if(rest) out.push(rest);
+  return out.length ? out : [String(p || "")];
+}
+function aiFlowForceSections(t, want){
+  var s = String(t || "").replace(/\r\n/g, "\n");
+  if(!s.trim()) return s;
+  want = parseInt(want, 10);
+  if(!(want >= 2)) return s;
+  var isHead = function(ln){
+    if(!ln) return false;
+    if(/^第\s*[一二三四五六七八九十百零两0-9]{1,4}\s*[章节回]\s*$/.test(ln)) return true;
+    if(/^[0-9]{1,3}\s*[、.．]?\s*$/.test(ln)) return true;
+    if(/^[（(]?\s*[一二三四五六七八九十]{1,3}\s*[）)、.．]\s*$/.test(ln)) return true;
+    return false;
+  };
+  var kept = [];
+  s.split("\n").forEach(function(ln){
+    if(isHead(ln.replace(/^\s+|\s+$/g, ""))){ kept.push(""); return; }
+    kept.push(ln);
+  });
+  var body = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  if(!body) return s;
+  var paras = body.split(/\n\s*\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+  if(!paras.length) return s;
+  var units = [];
+  paras.forEach(function(p){
+    var len = countText(stripTags(p));
+    if(len > 900){
+      aiFlowShortChopLong(p, 700).forEach(function(x){ units.push(x); });
+    }else{
+      units.push(p);
+    }
+  });
+  if(!units.length) return s;
+  var lens = units.map(function(u){ return Math.max(1, countText(stripTags(u))); });
+  var totalLen = lens.reduce(function(a, b){ return a + b; }, 0);
+  if(totalLen <= 0) return s;
+  var per = totalLen / want;
+  var secs = [], cur = [], curLen = 0, secLeft = want;
+  for(var i = 0; i < units.length; i++){
+    cur.push(units[i]); curLen += lens[i];
+    var restUnits = units.length - i - 1;
+    if(secLeft > 1 && curLen >= per * 0.85 && restUnits >= secLeft - 1){
+      secs.push(cur.join("\n\n")); cur = []; curLen = 0; secLeft--;
+    }
+  }
+  if(cur.length) secs.push(cur.join("\n\n"));
+  var guard = 0;
+  while(secs.length < want && guard++ < 120){
+    var idxMax = 0;
+    for(var k = 1; k < secs.length; k++){
+      if(countText(stripTags(secs[k])) > countText(stripTags(secs[idxMax]))) idxMax = k;
+    }
+    var big = secs[idxMax];
+    var bigLen = countText(stripTags(big));
+    if(bigLen < 400) break;
+    var parts = aiFlowShortChopLong(big, Math.max(250, Math.floor(bigLen / 2)));
+    if(parts.length < 2) break;
+    var mid = Math.ceil(parts.length / 2);
+    var a = parts.slice(0, mid).join("\n\n"), b = parts.slice(mid).join("\n\n");
+    secs.splice(idxMax, 1, a, b);
+  }
+  while(secs.length > want && secs.length > 2){
+    var last = secs.pop();
+    secs[secs.length - 1] = secs[secs.length - 1] + "\n\n" + last;
+  }
+  var out = [];
+  secs.forEach(function(x, i){
+    out.push((i + 1) + "、");
+    out.push("");
+    out.push(String(x || "").trim());
+    out.push("");
+  });
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\s+|\s+$/g, "");
+}
+
 async function aiFlowGenBody(){
   if(aiGenVeryBusy()){
     if(aiGenQueueAdd("body")) toast("正在生成中：已把《" + ((getEdWork() || {}).title || "") + "》的正文排进队列，前一本书写完后自动开始");
@@ -4780,13 +4872,14 @@ async function aiFlowGenBody(){
       var written = 0, round = 0, maxRound = Math.min(40, Math.ceil(total / 600) + 6);
       var askCap = 1000; /* 撞过超时就把每段字数记住，后面别再撞同一个坑 */
       var shortSys = "你是" + kind + "作者。根据设定、大纲、细纲与参考例文创作正文，遵循例文写法但禁止复制例文中的句子。直接输出正文：";
-      /* 序号规则：分节编号（1、2、3…）必须单独占一行，正文另起一段 */
-      shortSys += "正文如果分节编号（1、2、3…），序号必须单独占一行，正文从下一段开始；禁止写成「1 正文内容」这种序号和正文在同一行的格式。";
-      /* v0.6.30：正文必须分节标号，节数与细纲条目一致，不许整篇一段到底 */
-      var __secWant = (chs && chs.length >= 2 && chs.length <= 20) ? chs.length : 0;
-      shortSys += "**正文必须分节标号**：每一节开头单独一行写「1、」「2、」「3、」这样的数字加顿号（只写数字和顿号，不要写「第一节」「第1章」「一、」），节号独占一行、后面不接任何字，正文从下一段开始；"
-        + (__secWant ? ("全文共 " + __secWant + " 节，与细纲的 " + __secWant + " 条一一对应；") : "全文按约 1000 字一节，共 6~10 节；")
-        + "每一节自己是一个完整的小场景，节与节之间留出推进感。**不许整篇不分节、不许只在开头写一个节号。**";
+      /* v0.6.34：节数只由「正文目标字数 ÷ 每节字数」决定；模型自己分的节最后会按字数重排 */
+      var __perSec = Math.max(200, aiFlowShortChapterChars(p));
+      var __wantSec = Math.max(2, Math.min(40, Math.round(total / __perSec)));
+      shortSys += "**分节规则（硬性）**：全文最后是 " + __wantSec + " 节，每节约 " + __perSec + " 字。分节由程序按字数统一处理，**你不要自己写节号**（不要写「1、」「2、」「第X节」「一、」这类编号），只把内容写足、写顺。";
+      if(chs && chs.length){
+        shortSys += "细纲现在有 " + chs.length + " 条，与 " + __wantSec + " 节不一致时一律以 " + __wantSec + " 节为准：相邻细纲合并进同一节，或一条细纲拆成两节，不要按细纲条数决定节数。";
+      }
+      shortSys += "每一节约等于一个小场景，节与节之间要有推进感；整篇不许中断、不许停在半截。";
       /* 按「还差多少字」循环补写：模型每段实际写不足目标时继续要，直到凑够正文字数 */
       while(written < total - 80 && round < maxRound && !aiFlowStop){
         round++;
@@ -4803,7 +4896,7 @@ async function aiFlowGenBody(){
           var tailNote = (need <= ask + 200)
             ? "**这是最后一次续写：必须把故事收尾，写出明确结局——主线人物的目标要有结果、核心矛盾要有答案，结尾落在结局上；不许用悬念、「未完待续」或戛然而止结束。**"
             : "**继续推进剧情，不要提前收尾。**";
-          usr = base + "\n\n【已写正文（结尾部分）】\n" + hist + "\n\n请接着往下写正文（本次约 " + ask + " 字，与前文自然衔接）。" + tailNote + "正文目标 " + total + " 字，现在已经写了约 " + written + " 字，还差约 " + need + " 字，这次至少要写 " + ask + " 字，不要提前结束。**只输出正文续写部分**，不要重复导语、不要再输出【导语】【正文】这类标记。";
+          usr = base + "\n\n【已写正文（结尾部分）】\n" + hist + "\n\n请接着往下写正文（本次约 " + ask + " 字，与前文自然衔接）。" + tailNote + "正文目标 " + total + " 字，现在已经写了约 " + written + " 字，还差约 " + need + " 字，这次至少要写 " + ask + " 字，不要提前结束。**只输出正文续写部分**，不要重复导语、不要再输出【导语】【正文】这类标记；**续写里不要写任何节号、不要重新从 1 开始编号**，直接接着上一段往下写。";
         }
         var r = await aiChatOnce(cfg, shortSys, usr, maxTok);
         if((!r || !r.ok) && aiFlowIsTimeoutErr(r && r.error) && ask > 400){
@@ -4833,7 +4926,13 @@ async function aiFlowGenBody(){
         aiFlowStatus("已写 " + written + " 字，模型没再往下写，先按现在这样写入。");
       }
       full = aiFlowSplitNumberLines(partsText.join("\n\n"));
-      try{ full = aiFlowShortSections(full, (chs && chs.length >= 2 && chs.length <= 20) ? chs.length : 0); }catch(eSec){}
+      try{
+        /* v0.6.34：按「正文字数 ÷ 每节字数」重排，节数不再跟着细纲条数走 */
+        var __forceSec = Math.max(2, Math.min(40, Math.round((total || countText(stripTags(full))) / Math.max(200, aiFlowShortChapterChars(p)))));
+        full = aiFlowForceSections(full, __forceSec);
+        if(aiFlowSectionCount(full) < 2) full = aiFlowShortSections(full, __forceSec);
+        info.textContent = "短篇生成中：已写 " + written + "/" + total + " 字，按每节约 " + aiFlowShortChapterChars(p) + " 字排成 " + aiFlowSectionCount(full) + " 节…";
+      }catch(eSec){}
       if(full && !aiFlowStop){
         /* 先把当前编辑器里的内容存回原章节，再写入新稿，避免旧内容把新稿覆盖掉 */
         try{ saveCurrentChapter(); }catch(e0){}
