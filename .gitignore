@@ -1,0 +1,18 @@
+# 依赖与打包产物
+node_modules/
+dist/
+
+# 本机数据（作品、数据库、备份、日志）
+works.json
+*.db
+*.db-journal
+backup/
+backups/
+*.log
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

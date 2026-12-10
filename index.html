@@ -1,0 +1,3632 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:; font-src 'self' data:;">
+
+<title>炫阅写作</title>
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232F6F6A'/%3E%3Cpath d='M9 22.5c.3-2.9 1.5-5.2 3.4-7.1L21 7c1.4-1.4 3.6-1.4 5 0s1.4 3.6 0 5l-8.4 8.6c-1.9 1.9-4.2 3.1-7.1 3.4l-1.5.2.2-1.7z' fill='%23FFFDF9'/%3E%3C/svg%3E">
+
+<style>
+
+:root{
+
+  --bg:#F6F3EC;
+
+  --sidebar:#EFEAE0;
+
+  --panel:#FFFDF9;
+
+  --ink:#2A2823;
+
+  --ink-2:#7A7466;
+
+  --ink-3:#A39C8C;
+
+  --line:#E2DCCD;
+
+  --line-strong:#D4CDB9;
+
+  --brand:#2F6F6A;
+
+  --brand-deep:#245551;
+
+  --brand-soft:rgba(47,111,106,.09);
+
+  --accent:#C67B4E;
+
+  --radius:10px;
+
+  --shadow:0 1px 2px rgba(42,40,35,.05),0 2px 8px rgba(42,40,35,.04);
+
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+html,body{height:100%}
+
+body{
+
+  font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Source Han Sans SC",sans-serif;
+
+  background:var(--bg);
+
+  color:var(--ink);
+
+  font-size:14px;
+
+  -webkit-font-smoothing:antialiased;
+
+}
+
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+
+input{font-family:inherit}
+
+
+
+/* ============ 整体布局 ============ */
+
+.app{display:flex;height:100vh;overflow:hidden}
+
+
+
+/* ============ 左侧导航 ============ */
+
+.sidebar{
+
+  width:212px;flex-shrink:0;
+
+  background:var(--sidebar);
+
+  border-right:1px solid var(--line);
+
+  display:flex;flex-direction:column;
+
+  padding:18px 14px 14px;
+
+}
+
+.brand{display:flex;align-items:center;gap:9px;padding:2px 6px 14px;border-bottom:1px solid var(--line)}
+
+.brand svg{flex-shrink:0}
+
+.brand-name{font-size:17px;font-weight:700;letter-spacing:1px}
+
+.brand-sub{font-size:11px;color:var(--ink-3);margin-top:1px}
+
+
+
+.user-card{
+
+  display:flex;align-items:center;gap:10px;
+
+  padding:14px 6px 12px;
+
+  border-bottom:1px solid var(--line);
+
+}
+
+.avatar{
+
+  width:38px;height:38px;border-radius:50%;
+
+  background:linear-gradient(150deg,var(--brand),#183B38);
+
+  color:#fff;font-size:15px;font-weight:600;
+
+  display:flex;align-items:center;justify-content:center;
+
+  flex-shrink:0;
+
+}
+
+.user-meta{min-width:0}
+
+.user-name{font-size:14px;font-weight:600}
+
+.user-tag{font-size:11px;color:var(--ink-2);margin-top:2px}
+
+
+
+.nav{display:flex;flex-direction:column;gap:4px;padding-top:14px}
+
+.nav-item{
+
+  display:flex;align-items:center;gap:11px;
+
+  padding:11px 12px;border-radius:9px;
+
+  font-size:14px;color:var(--ink-2);text-align:left;
+
+  transition:background .15s,color .15s;
+
+}
+
+.nav-item svg{flex-shrink:0;opacity:.75}
+
+.nav-item:hover{background:rgba(42,40,35,.05);color:var(--ink)}
+
+.nav-item.active{background:var(--brand-soft);color:var(--brand);font-weight:600}
+
+.nav-item.active svg{opacity:1}
+
+
+
+.sidebar-foot{margin-top:auto;padding:10px 6px 2px;font-size:11px;color:var(--ink-3);border-top:1px solid var(--line)}
+
+.conn-panel{display:flex;flex-direction:column;gap:6px;padding:4px 0 12px;border-bottom:1px solid var(--line)}
+
+.conn-item{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
+
+.conn-item:hover{border-color:var(--brand);background:var(--brand-soft)}
+
+.conn-dot{width:9px;height:9px;border-radius:50%;background:#C4BBA6;flex-shrink:0}
+
+.conn-dot.on{background:#5B8C5A;box-shadow:0 0 0 3px rgba(91,140,90,.16)}
+
+.conn-dot.err{background:#C0392B}
+
+.conn-label{font-size:13px;font-weight:600;color:var(--ink)}
+
+.conn-state{font-size:11.5px;color:var(--ink-3);margin-left:auto;white-space:nowrap}
+
+.conn-btn{font-size:11.5px;padding:3px 10px;border-radius:6px;background:var(--brand);color:#fff;flex-shrink:0}
+
+.conn-btn:hover{background:var(--brand-deep)}
+
+.net-block{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;background:var(--panel)}
+
+.net-block-title{font-size:14px;font-weight:700;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+
+.path-row{display:flex;gap:8px;align-items:center}
+
+.path-row input{flex:1}
+
+.path-row .btn-ghost{flex-shrink:0}
+
+
+
+/* ============ 主区域 ============ */
+
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+
+.topbar{
+
+  height:60px;flex-shrink:0;
+
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+
+  padding:0 26px;
+
+  background:var(--bg);
+
+  border-bottom:1px solid var(--line);
+
+}
+
+.view-title{display:flex;align-items:baseline;gap:12px;min-width:0}
+
+.view-title h1{font-size:19px;font-weight:700}
+
+.view-count{font-size:12px;color:var(--ink-2)}
+
+.topbar-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+
+.topbar-actions .btn{
+
+  display:inline-flex;align-items:center;gap:7px;
+
+  height:34px;padding:0 14px;border-radius:8px;
+
+  font-size:13px;
+
+  background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);
+
+  transition:background .15s,border-color .15s;
+
+}
+
+.topbar-actions .btn:hover{border-color:var(--brand);color:var(--brand)}
+
+.topbar-actions .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+
+.topbar-actions .btn.primary:hover{background:var(--brand-deep);color:#fff}
+
+.sync-badge{
+
+  display:inline-flex;align-items:center;gap:6px;
+
+  font-size:12px;color:var(--ink-2);
+
+  margin-left:6px;
+
+}
+
+.sync-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:#7BA05B}
+
+
+
+/* ============ 视图与卡片栅格 ============ */
+
+.scroll{flex:1;overflow-y:auto;padding:22px 26px 30px}
+
+.view{display:none}
+
+.view.active{display:block}
+
+.works-grid{
+
+  display:grid;
+
+  grid-template-columns:repeat(5,1fr);
+
+  gap:16px;
+
+}
+
+.work-card{
+
+  position:relative;
+
+  background:var(--panel);
+
+  border:1px solid var(--line);
+
+  border-radius:var(--radius);
+
+  overflow:hidden;
+
+  box-shadow:var(--shadow);
+
+  cursor:pointer;
+
+  transition:transform .15s,box-shadow .15s,border-color .15s;
+
+}
+
+.work-card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(42,40,35,.09);border-color:var(--line-strong)}
+
+.work-card.selected{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
+
+.card-check{
+
+  position:absolute;top:9px;right:9px;width:22px;height:22px;border-radius:50%;
+
+  border:1.5px solid rgba(255,255,255,.85);background:rgba(30,28,24,.26);
+
+  display:flex;align-items:center;justify-content:center;z-index:3;cursor:pointer;
+
+  opacity:0;pointer-events:none;transition:opacity .15s,background .15s,border-color .15s;
+
+}
+
+.card-check::after{
+
+  content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;
+
+  transform:rotate(-45deg) translateY(-1px);opacity:0;transition:opacity .15s;
+
+}
+
+.work-card:hover .card-check{opacity:1;pointer-events:auto}
+
+.work-card.selected .card-check{opacity:1;pointer-events:auto;background:var(--brand);border-color:var(--brand)}
+
+.work-card.selected .card-check::after{opacity:1}
+
+.batch-bar{
+
+  display:none;align-items:center;gap:9px;padding:9px 22px;
+
+  border-bottom:1px solid var(--line);background:var(--panel);
+
+}
+
+.batch-bar.show{display:flex}
+
+.batch-count{font-size:13px;color:var(--ink);font-weight:600}
+
+.batch-count b{color:var(--brand);font-weight:700}
+
+.batch-bar .spacer{flex:1}
+
+.batch-btn{
+
+  height:30px;padding:0 12px;border-radius:7px;border:1px solid var(--line-strong);
+
+  background:var(--panel);color:var(--ink);font-size:12.5px;cursor:pointer;
+
+  transition:border-color .15s,color .15s,background .15s;
+
+}
+
+.batch-btn:hover{border-color:var(--brand);color:var(--brand)}
+
+.batch-btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+
+.batch-btn.primary:hover{background:var(--brand-deep);color:#fff}
+
+.batch-btn.danger{border-color:#d9b3ab;color:#a4472f}
+
+.batch-btn.danger:hover{background:#f7e8e4;border-color:#c25a3c;color:#8f3a25}
+
+.cover{
+
+  height:132px;position:relative;
+
+  display:flex;align-items:flex-end;
+
+  padding:12px 14px;
+
+  background-size:cover;background-position:center;
+
+}
+
+.cover-title{
+
+  color:rgba(255,253,249,.96);font-size:15px;font-weight:600;
+
+  line-height:1.4;
+
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+
+  text-shadow:0 1px 3px rgba(0,0,0,.25);
+
+  letter-spacing:.5px;
+
+}
+
+.cover::after{
+
+  content:"";position:absolute;inset:0;
+
+  background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.28));
+
+  pointer-events:none;
+
+}
+
+.cover-type{
+
+  position:absolute;top:10px;right:10px;z-index:1;
+
+  font-size:10px;padding:2px 7px;border-radius:999px;
+
+  background:rgba(255,255,255,.2);color:#fff;
+
+  backdrop-filter:blur(2px);
+
+}
+
+.libcat-tag{
+
+  position:absolute;top:10px;left:10px;z-index:1;
+
+  font-size:10px;padding:2px 7px;border-radius:999px;
+
+  background:rgba(0,0,0,.38);color:#fff;
+
+  border:1px solid rgba(255,255,255,.35);
+
+}
+
+.libcat-none{
+
+  margin-top:10px;width:100%;height:34px;border-radius:8px;
+
+  border:1px dashed var(--line-strong);background:transparent;
+
+  color:var(--ink-2);font-size:12.5px;cursor:pointer;
+
+}
+
+.libcat-none:hover{border-color:var(--brand);color:var(--brand)}
+
+.libcat-none.sel{background:var(--brand-soft);border-style:solid;color:var(--brand);font-weight:600}
+
+.sync-auto{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2);cursor:pointer;user-select:none;margin-left:12px}
+
+.sync-auto input{accent-color:var(--brand);width:14px;height:14px}
+
+.sync-status{font-size:12.5px;line-height:1.8;color:var(--ink-2);margin-top:10px;min-height:20px}
+
+.sync-status.ok{color:var(--brand)}
+
+.sync-status.err{color:#C0392B}
+
+.auto-row{display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)}
+
+.auto-check{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+
+.auto-check input{width:15px;height:15px;accent-color:var(--brand);cursor:pointer}
+
+.auto-min{display:flex;align-items:center;gap:4px;white-space:nowrap}
+
+.auto-min input{width:58px;height:26px;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:12.5px;background:var(--bg)}
+
+.last-upload{font-size:12px;color:var(--ink-3)}
+
+.mode-row{display:flex;align-items:center;gap:16px;margin:6px 0 12px;font-size:12.5px;color:var(--ink-1);flex-wrap:wrap}
+
+.mode-opt{display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+
+.mode-opt input{width:14px;height:14px;accent-color:var(--brand);cursor:pointer}
+
+.bduss-help{font-size:12px;line-height:1.7;color:var(--ink-3);margin-top:6px}
+
+.card-body{padding:11px 13px 13px}
+
+.card-title{
+
+  font-size:14px;font-weight:600;line-height:1.45;
+
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+
+  min-height:20px;
+
+}
+
+.card-meta{display:flex;align-items:center;justify-content:space-between;margin-top:9px}
+
+.private-tag{
+
+  font-size:11px;color:var(--ink-2);
+
+  background:#F0ECE1;border-radius:5px;padding:2px 7px;
+
+}
+
+.word-count{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+
+
+.new-card{
+
+  background:transparent;
+
+  border:1.5px dashed var(--line-strong);
+
+  border-radius:var(--radius);
+
+  min-height:246px;
+
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+
+  color:var(--ink-3);cursor:pointer;
+
+  transition:color .15s,border-color .15s,background .15s;
+
+}
+
+.new-card:hover{color:var(--brand);border-color:var(--brand);background:var(--brand-soft)}
+
+.new-card .plus{
+
+  width:42px;height:42px;border-radius:50%;
+
+  border:1.5px solid var(--line-strong);
+
+  display:flex;align-items:center;justify-content:center;
+
+  font-size:22px;line-height:1;
+
+}
+
+.new-card:hover .plus{border-color:var(--brand)}
+
+.new-card .new-label{font-size:13px}
+
+.new-card .new-hint{font-size:11px}
+
+
+
+/* ============ 码字统计视图 ============ */.stat-cards{
+
+  display:grid;grid-template-columns:repeat(4,1fr);gap:16px;
+
+}
+
+.stat-card{
+
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+
+  box-shadow:var(--shadow);
+
+  padding:18px 20px;
+
+}
+
+/* ============ 素材库视图 ============ */
+
+.lib-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+
+.lib-path{font-size:12px;color:var(--ink-2);word-break:break-all}
+
+.lib-actions{display:flex;gap:8px;flex-shrink:0}
+
+.lib-tip{font-size:12px;color:var(--ink-3);line-height:1.7;margin-bottom:18px;padding:10px 14px;background:var(--sidebar);border-radius:8px}
+
+.lib-learn-out{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line-strong);border-radius:8px;padding:10px;font-size:12px;line-height:1.7;max-height:260px;overflow:auto;color:var(--ink);margin-top:10px}
+
+.lib-learn-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-2px 0 12px}
+
+.lib-learn-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--brand-soft);color:var(--brand);font-size:12px;border:1px solid rgba(45,94,78,.18)}
+
+.lib-learn-chip.busy{background:var(--panel);color:var(--ink-2);border-color:var(--line-strong)}
+
+.lib-learn-path{font-size:12px;color:var(--ink-3);word-break:break-all;line-height:1.6}
+
+.lib-learn-path code{font-family:inherit;background:var(--sidebar);padding:2px 6px;border-radius:5px;color:var(--ink-2)}
+
+/* AI 创作助手弹窗：内容高于窗口时在面板内滚动，避免被裁掉看不到 */
+
+.modal.ai-flow-modal{max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain}
+
+.ai-flow-modal .modal-body{max-height:none}
+
+.ai-flow-modal h2{display:flex;align-items:center;gap:8px}
+
+.ai-flow-type{font-size:12px;color:var(--ink-3);font-weight:normal}
+
+.ai-flow-tabs{display:flex;gap:6px;margin:12px 0 10px}
+
+.ai-flow-tab{padding:6px 18px;border-radius:6px;background:var(--sidebar);color:var(--ink-2);border:1px solid var(--line-strong);cursor:pointer;font-size:13px}
+
+.ai-flow-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.ai-flow-ex{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;background:var(--sidebar);border-radius:8px;margin-bottom:10px;font-size:12px}
+
+.ai-flow-ex-lbl{color:var(--ink-2)}
+
+.ai-flow-ex-list{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+
+.ai-flow-ex-item{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line-strong);border-radius:6px;padding:2px 8px;font-size:11px;color:var(--ink-2)}
+
+.ai-flow-ex-del{cursor:pointer;color:var(--danger);font-weight:bold;padding:0 2px}
+
+.ai-flow-text{width:100%;height:240px;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg);color:var(--ink);padding:10px 12px;font-family:inherit;font-size:13px;line-height:1.7;resize:vertical;box-sizing:border-box;caret-color:var(--ink);-webkit-user-select:text;user-select:text;cursor:text}
+
+.ai-flow-text:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px rgba(47,111,106,.12)}
+
+.ai-flow-actions{display:flex;gap:8px;margin-top:10px}
+
+.ai-flow-chars-row{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;color:var(--ink-2)}
+
+.ai-flow-chars-row>label{white-space:nowrap;flex-shrink:0}
+
+.ai-flow-chars-row input{width:110px;padding:5px 8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--bg);color:var(--ink)}
+
+.ai-flow-hint{font-size:11px;color:var(--ink-3)}
+
+.ai-flow-info{padding:10px;margin-top:10px;background:var(--sidebar);border-radius:8px;font-size:12px;line-height:1.7;color:var(--ink-2);white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto}
+
+.ai-flow-status{padding:8px 10px;margin-top:10px;border-radius:8px;font-size:12px;color:var(--ink-2);min-height:18px;background:var(--sidebar)}
+
+.ai-flow-status.err{color:var(--danger)}
+
+#ipMask .modal.ip-modal{width:880px;max-width:calc(100vw - 40px)}
+
+.ip-sec{margin-top:16px}
+
+.ip-sec-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:var(--ink);margin-bottom:8px}
+
+.ip-sec-hint{font-size:12px;font-weight:400;color:var(--ink-3)}
+
+.ip-novel{height:150px}
+
+.ip-preview{height:120px;background:var(--sidebar);color:var(--ink-2)}
+
+.ip-file-list{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
+
+.ip-file-chip{font-size:12px;padding:3px 8px;border-radius:12px;background:var(--sidebar);color:var(--ink-2);border:1px solid var(--line-strong)}
+
+.ip-file-empty{font-size:12px;color:var(--ink-3)}
+
+.ip-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2)}
+
+.ed-tool.ip-tool{font-weight:700;letter-spacing:.5px}
+
+.ai-flow-idea{height:110px}
+
+.ai-flow-topic-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+
+.ai-flow-topic-item{display:flex;align-items:center;gap:8px;background:var(--sidebar);border:1px solid var(--line-strong);border-radius:8px;padding:8px}
+
+.ai-flow-topic-no{font-weight:bold;color:var(--accent);min-width:18px;text-align:center}
+
+.ai-flow-topic-in{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--bg);color:var(--ink);font-size:13px;box-sizing:border-box}
+
+.ai-flow-topic-desc{flex:1.4}
+
+.ai-flow-topic-pick{flex-shrink:0}
+
+.ai-flow-mode{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+
+.ai-flow-mode-lbl{font-size:13px;color:var(--ink-2);font-weight:bold}
+
+.ai-flow-mode-btn{padding:5px 14px;border-radius:6px;background:var(--sidebar);color:var(--ink-2);border:1px solid var(--line-strong);cursor:pointer;font-size:13px}
+
+.ai-flow-mode-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.ai-flow-mode-tip{width:100%;font-size:11px;color:var(--ink-3);margin-bottom:10px;line-height:1.6}
+
+.lib-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
+
+.lib-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+
+.lib-card-head{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+
+.lib-card-head h3{font-size:15px;font-weight:700}
+
+.lib-card-head .count{font-size:12px;color:var(--ink-2)}
+
+.lib-cats{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+
+.lib-cat{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+
+.lib-cat-name{font-size:13px;font-weight:600;padding:8px 12px;background:var(--sidebar);cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+
+.lib-cat-name:hover{color:var(--brand)}
+
+.lib-cat-name.sel{background:var(--brand-soft);color:var(--brand)}
+
+.lib-files{display:none;padding:6px 8px;flex-direction:column;gap:2px;max-height:260px;overflow-y:auto}
+
+.lib-cat.open .lib-files{display:flex}
+
+.lib-cat.personal{border-color:#cfe1dc;background:#f7fbf9}
+
+.lib-personal-tag{font-size:11px;font-weight:500;color:var(--brand);background:var(--brand-soft);padding:1px 6px;border-radius:5px;margin-left:6px}
+
+.lib-group{margin-bottom:12px}
+
+.lib-group-name{font-size:13px;font-weight:700;color:var(--ink-2);padding:2px 4px 6px}
+
+.libcat-group{margin-bottom:10px}
+
+.libcat-group-name{font-size:12px;color:var(--ink-3);margin:4px 0 6px}
+
+.lib-file{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;font-size:12.5px;cursor:pointer}
+
+.lib-file:hover{background:var(--brand-soft);color:var(--brand)}
+
+.lib-file .ext{flex-shrink:0;font-size:10px;padding:1px 5px;border-radius:4px;background:var(--line);color:var(--ink-2)}
+
+.lib-file .fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.lib-file .fsize{flex-shrink:0;font-size:11px;color:var(--ink-3)}
+
+.lib-file.empty{padding:10px;color:var(--ink-3);font-size:12px;justify-content:center;cursor:default}
+
+.lib-preview{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-top:14px}
+
+.lib-preview-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+
+.lib-preview-head span{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.lib-preview pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:13px;line-height:1.9;padding:14px 16px;max-height:46vh;overflow-y:auto;color:var(--ink)}
+
+.tpl-card{margin-bottom:20px}
+
+.tpl-card .count{margin-left:10px;font-size:12px;color:var(--ink-2);font-weight:400}
+
+.tpl-list{padding:4px 6px 8px}
+
+.tpl-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;font-size:12.5px}
+
+.tpl-row:hover{background:var(--sidebar)}
+
+.tpl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+
+.tpl-kind{font-size:11.5px;color:var(--brand);background:var(--brand-soft);padding:2px 8px;border-radius:10px;white-space:nowrap}
+
+.tpl-size{font-size:11.5px;color:var(--ink-3);width:62px;text-align:right;flex:none}
+
+.tpl-scope{font-size:12px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);flex:none}
+
+.tpl-act{display:flex;gap:4px;flex:none}
+
+.tpl-act button{font-size:12px;padding:3px 8px}
+
+.tpl-empty{padding:14px 10px;font-size:12.5px;color:var(--ink-3)}
+
+.ai-flow-tpl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;background:var(--sidebar);border-radius:8px;margin:0 0 12px}
+
+.ai-flow-tpl-sel{min-width:200px;max-width:320px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:13px}
+
+.ai-flow-tpl-info{font-size:12px;color:var(--ink-3)}
+
+.ip-tpl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13px}
+
+.lib-path-input{display:flex;gap:8px;align-items:center;margin-top:8px}
+
+.lib-path-input input{flex:1;height:34px;padding:0 12px;border:1px solid var(--line-strong);border-radius:8px;font-size:13px;background:var(--panel);color:var(--ink);outline:none}
+
+.lib-path-input input:focus{border-color:var(--brand)}
+
+.lib-migrate{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);margin-top:14px;cursor:pointer;user-select:none}
+
+.lib-migrate input{accent-color:var(--brand);width:15px;height:15px}
+
+
+
+.stat-label{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:8px}
+
+.stat-label .dot{width:8px;height:8px;border-radius:2px;background:var(--brand)}
+
+.stat-value{
+
+  font-size:26px;font-weight:700;margin-top:10px;
+
+  font-variant-numeric:tabular-nums;letter-spacing:.5px;
+
+}
+
+.stat-value small{font-size:13px;font-weight:400;color:var(--ink-2);margin-left:2px}
+
+.stat-sub{font-size:12px;color:var(--ink-3);margin-top:6px}
+
+.goal-card .stat-value{color:var(--brand)}
+
+.goal-card .dot{background:var(--accent)}
+
+
+
+.goal-block{
+
+  margin-top:16px;
+
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+
+  box-shadow:var(--shadow);
+
+  padding:18px 20px;
+
+}
+
+.goal-head{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
+
+.goal-head b{font-size:14px}
+
+.goal-head span{color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+.goal-bar{
+
+  margin-top:12px;height:8px;border-radius:99px;
+
+  background:#EFEADD;overflow:hidden;
+
+}
+
+.goal-bar i{
+
+  display:block;height:100%;width:0;
+
+  background:linear-gradient(90deg,var(--brand),#4C8F86);
+
+  border-radius:99px;transition:width .6s ease;
+
+}
+
+.goal-note{margin-top:10px;font-size:12px;color:var(--ink-3)}
+
+
+
+.chart-block{
+
+  margin-top:16px;
+
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+
+  box-shadow:var(--shadow);
+
+  padding:18px 20px 12px;
+
+}
+
+.chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+
+.chart-head h3{font-size:15px;font-weight:600}
+
+.chart-head span{font-size:12px;color:var(--ink-3)}
+
+#weekChart{width:100%;height:280px}
+
+
+
+/* ============ 模态框 ============ */
+
+.modal-mask{
+
+  position:fixed;inset:0;z-index:50;
+
+  background:rgba(42,40,35,.38);
+
+  display:flex;align-items:center;justify-content:center;
+
+  opacity:0;pointer-events:none;transition:opacity .18s;
+
+}
+
+.modal-mask.show{opacity:1;pointer-events:auto}
+
+.modal{
+
+  width:440px;max-width:calc(100vw - 40px);
+
+  background:var(--panel);border-radius:14px;
+
+  padding:24px;
+
+  box-shadow:0 12px 40px rgba(42,40,35,.2);
+
+  transform:translateY(8px);transition:transform .18s;
+
+}
+
+.modal.modal-wide{width:520px}
+
+.modal-mask.show .modal{transform:translateY(0)}
+
+.be-modal{width:780px;max-width:calc(100vw - 40px);padding:0;overflow:hidden}
+
+.be-head{display:flex;align-items:center;justify-content:space-between;padding:15px 18px 12px;border-bottom:1px solid var(--line)}
+
+.be-head>span{font-size:16px;font-weight:700;color:var(--ink)}
+
+.be-x{width:26px;height:26px;border:none;border-radius:6px;background:transparent;color:var(--ink-3);font-size:17px;line-height:1}
+
+.be-x:hover{background:var(--line);color:var(--ink)}
+
+.be-body{display:flex;height:452px;max-height:60vh}
+
+.be-tree{width:268px;flex-shrink:0;border-right:1px solid var(--line);overflow-y:auto;padding:6px;background:var(--bg)}
+
+.be-prev{flex:1;min-width:0;overflow-y:auto;padding:18px 22px;background:var(--panel);font-size:13px;line-height:1.9;color:var(--ink-2)}
+
+.be-empty{color:var(--ink-3);font-size:13px}
+
+.be-ch-title{font-size:14px;font-weight:700;color:var(--ink);margin:10px 0 6px}
+
+.be-ch-title:first-child{margin-top:0}
+
+.be-ch-body{white-space:pre-wrap;word-break:break-word}
+
+.be-row{display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:8px;font-size:13px;color:var(--ink-2);cursor:pointer;position:relative}
+
+.be-row:hover{background:rgba(42,40,35,.06)}
+
+.be-row.ch{margin-left:14px}
+
+.be-row.on{background:var(--brand-soft);color:var(--brand)}
+
+.be-box{width:15px;height:15px;border-radius:4px;border:1px solid var(--line-strong);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:#fff;background:var(--panel)}
+
+.be-box.on{background:var(--brand);border-color:var(--brand)}
+
+.be-box.half{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+
+.be-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.be-cnt{font-size:11px;color:var(--ink-3);flex-shrink:0}
+
+.be-row:hover .be-cnt{visibility:hidden}
+
+.be-to{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--brand);opacity:0;background:var(--bg);padding-left:4px}
+
+.be-row:hover .be-to{opacity:1}
+
+.be-foot{display:flex;align-items:center;justify-content:space-between;padding:11px 18px;border-top:1px solid var(--line);background:var(--panel)}
+
+.be-hint{font-size:12px;color:var(--ink-3)}
+.be-opts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 18px;border-top:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--ink-2)}
+.be-opts label{font-size:12px;color:var(--ink-3)}
+.be-opts select{height:28px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-size:12px;padding:0 6px}
+.be-opts .sep{width:10px}
+
+.be-foot .btn[disabled]{opacity:.45;cursor:not-allowed}
+
+.modal h2{font-size:17px;font-weight:700;margin-bottom:18px}
+
+.settings-scroll{max-height:52vh;overflow-y:auto;padding-right:6px;margin-right:-6px}
+
+.settings-scroll select,.settings-scroll input[type=text],.settings-scroll input[type=password]{width:100%;height:38px;border:1.5px solid var(--line-strong);border-radius:8px;padding:0 12px;font-size:14px;color:var(--ink);background:var(--bg);outline:none}
+
+.settings-scroll select:focus,.settings-scroll input[type=text]:focus,.settings-scroll input[type=password]:focus{border-color:var(--brand)}
+
+.form-label.sub{font-size:12px;color:var(--ink-3);margin:12px 0 6px}
+
+.settings-sep{height:1px;background:var(--line);margin:18px 0 2px}
+
+.sc-row{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer;background:var(--bg)}
+
+.sc-row:hover{border-color:var(--brand)}
+
+.sc-row.recording{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+
+.sc-name{font-size:14px;color:var(--ink)}
+
+.sc-keys{font-size:13px;color:var(--brand);font-weight:600;white-space:nowrap}
+
+.sc-keys.recording{color:#c0392b;font-weight:700}
+
+.sc-group-label{font-size:12px;color:var(--ink-3);margin:14px 0 6px}
+
+.ai-test-row{display:flex;align-items:center;gap:12px;margin-top:14px}
+
+.ai-model-sel-row{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;background:var(--sidebar);border-radius:8px}
+
+.ai-model-sel-row .inline{margin:0}
+
+.ai-test-msg{font-size:12px;color:var(--ink-3);line-height:1.5}
+
+.ai-test-msg.ok{color:var(--brand)}
+
+.ai-test-msg.err{color:#C0392B}
+
+.ai-local-hint{font-size:12px;color:var(--ink-3);line-height:1.7;margin-top:10px}
+
+.ai-local-hint.ok{color:var(--brand)}
+
+.ai-local-hint.err{color:#C0392B}
+
+.ai-apply-btn{margin-top:8px;font-size:12px;padding:3px 10px}
+.ai-mode-row{display:flex;gap:8px;margin:4px 0 14px}
+.ai-mode-btn{flex:1;padding:8px 10px;font-size:13px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink-2);cursor:pointer}
+.ai-mode-btn.active{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+
+.form-label{font-size:13px;color:var(--ink-2);margin:16px 0 8px}
+
+.form-tip{font-size:12px;color:var(--ink-3);line-height:1.7;margin-top:12px}
+
+#indentRow{grid-template-columns:repeat(2,1fr)}
+#gapRow{grid-template-columns:repeat(2,1fr)}
+
+.type-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+
+.type-opt{
+
+  border:1.5px solid var(--line-strong);border-radius:9px;
+
+  padding:12px 8px;text-align:center;font-size:13px;color:var(--ink-2);
+
+  transition:border-color .15s,color .15s,background .15s;
+
+}
+
+.type-opt:hover{border-color:var(--brand)}
+
+.type-opt.selected{border-color:var(--brand);color:var(--brand);background:var(--brand-soft);font-weight:600}
+
+.type-opt .t-ico{display:block;font-size:17px;margin-bottom:4px}
+
+.modal input[type=text]{
+
+  width:100%;height:38px;border:1.5px solid var(--line-strong);border-radius:8px;
+
+  padding:0 12px;font-size:14px;color:var(--ink);background:var(--panel);outline:none;
+
+  caret-color:var(--ink);-webkit-user-select:text;user-select:text;cursor:text;
+
+}
+
+.modal input[type=text]:focus{border-color:var(--brand)}
+
+/* 弹窗内所有可输入控件都不参与窗口拖拽区，避免点击被标题栏拖拽吞掉、点不出光标 */
+
+.modal,.modal input,.modal textarea,.modal select{-webkit-app-region:no-drag}
+
+.modal textarea{caret-color:var(--ink)}
+
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+
+.btn-ghost{
+
+  height:36px;padding:0 18px;border-radius:8px;font-size:13px;
+
+  border:1px solid var(--line-strong);color:var(--ink-2);background:var(--panel);
+
+}
+
+.btn-ghost:hover{border-color:var(--ink-3);color:var(--ink)}
+
+.btn-solid{
+
+  height:36px;padding:0 18px;border-radius:8px;font-size:13px;
+
+  background:var(--brand);color:#fff;
+
+}
+
+.btn-solid:hover{background:var(--brand-deep)}
+
+.modal-error{font-size:12px;color:#B3472F;margin-top:8px;display:none}
+
+
+
+/* ============ Toast ============ */
+
+.toast{
+
+  position:fixed;left:50%;bottom:34px;z-index:60;
+
+  transform:translate(-50%,16px);
+
+  background:#33312B;color:#F5F2EA;
+
+  padding:10px 20px;border-radius:999px;font-size:13px;
+
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+
+  box-shadow:0 6px 20px rgba(0,0,0,.22);
+
+  max-width:calc(100vw - 48px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+
+}
+
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+
+
+/* ============ 响应式 ============ */
+
+@media (max-width:1099px){
+
+  .works-grid{grid-template-columns:repeat(3,1fr)}
+
+  .stat-cards{grid-template-columns:repeat(2,1fr)}
+
+}
+
+@media (max-width:767px){
+
+  .app{flex-direction:column;height:auto;min-height:100vh}
+
+  .sidebar{
+
+    width:100%;padding:10px 12px 8px;
+
+    border-right:none;border-bottom:1px solid var(--line);
+
+    position:sticky;top:0;z-index:20;
+
+  }
+
+  .brand{padding:4px 6px 10px;border-bottom:none}
+
+  .user-card{display:none}
+
+  .nav{flex-direction:row;gap:6px;padding-top:2px;overflow-x:auto}
+
+  .nav-item{flex:1;justify-content:center;padding:9px 6px;font-size:13px;white-space:nowrap}
+
+  .nav-item svg{display:none}
+
+  .sidebar-foot{display:none}
+
+  .main{min-height:calc(100vh - 118px)}
+
+  .topbar{height:54px;padding:0 16px;position:sticky;top:96px;z-index:10}
+
+  .view-title h1{font-size:17px}
+
+  .sync-badge{display:none}
+
+  .scroll{padding:16px}
+
+  .works-grid{grid-template-columns:repeat(2,1fr);gap:12px}
+
+  .new-card{grid-column:1 / -1;min-height:88px;flex-direction:row;gap:12px}
+
+  .new-card .plus{width:36px;height:36px;font-size:19px}
+
+  .cover{height:112px}
+
+  .stat-cards{grid-template-columns:repeat(2,1fr);gap:12px}
+
+  .stat-value{font-size:21px}
+
+  .topbar-actions .btn{padding:0 11px;height:32px;font-size:12px}
+
+  .topbar-actions .btn .b-label{display:none}
+
+  .chart-block,.goal-block,.stat-card{padding:14px}
+
+  #weekChart{height:220px}
+
+}
+
+@media (max-width:380px){
+
+  .nav-item{font-size:12px;padding:8px 4px}
+
+}
+
+
+
+/* ============ 写作编辑器 ============ */
+
+.editor-view{display:none;position:fixed;inset:0;z-index:40;background:var(--bg);flex-direction:column}
+
+.editor-view.open{display:flex}
+/* ===== 生成中右下角小卡片（v0.6.32）===== */
+.ai-busy-card{position:fixed;right:20px;bottom:20px;z-index:70;width:320px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(31,30,26,.18);padding:12px 14px;font-size:12px;color:var(--text)}
+.ai-busy-card .abc-head{display:flex;align-items:center;gap:7px;font-weight:600;margin-bottom:6px}
+.ai-busy-card .abc-dot{width:7px;height:7px;border-radius:50%;background:var(--brand);animation:abcPulse 1.1s infinite;flex-shrink:0}
+@keyframes abcPulse{0%,100%{opacity:1}50%{opacity:.2}}
+.ai-busy-card .abc-msg{line-height:1.65;max-height:74px;overflow:hidden;color:#6b6a63;word-break:break-all}
+.ai-busy-card .abc-queue{font-size:11px;color:#8a8778;line-height:1.5;margin-top:4px;border-top:1px dashed var(--line);padding-top:5px}
+.ai-busy-card .abc-row{display:flex;gap:8px;margin-top:10px}
+.ai-busy-card button{flex:1;height:28px;border-radius:7px;border:1px solid var(--line);background:#fff;font-size:12px;cursor:pointer;color:var(--text)}
+.ai-busy-card button:hover{border-color:var(--brand);color:var(--brand)}
+.ai-busy-card button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.ai-busy-card button.primary:hover{background:var(--brand-deep);border-color:var(--brand-deep);color:#fff}
+/* ===== 多书标签条（v0.6.31）===== */
+.ed-tabs-bar{display:none;align-items:center;gap:8px;padding:8px 18px;overflow-x:auto;flex-shrink:0;background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:thin}
+.ed-tabs-bar.on-home{padding:8px 24px;border-bottom:1px solid var(--line);background:transparent}
+.ed-tab{display:inline-flex;align-items:center;gap:6px;max-width:220px;padding:5px 8px 5px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12px;color:var(--text);cursor:pointer;white-space:nowrap;user-select:none}
+.ed-tab:hover{border-color:var(--brand);color:var(--brand)}
+.ed-tab.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.ed-tab-type{font-size:10px;font-weight:600;opacity:.7;flex-shrink:0}
+.ed-tab.active .ed-tab-type{opacity:.9}
+.ed-tab-name{overflow:hidden;text-overflow:ellipsis;max-width:160px}
+.ed-tab-x{font-style:normal;opacity:.55;padding:0 2px;border-radius:4px}
+.ed-tab-x:hover{opacity:1;background:rgba(0,0,0,.08)}
+.ed-tab.active .ed-tab-x:hover{background:rgba(255,255,255,.25)}
+
+.ed-topbar{height:52px;flex-shrink:0;display:flex;align-items:center;gap:14px;padding:0 18px;background:var(--sidebar);border-bottom:1px solid var(--line)}
+
+.ed-back{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;font-size:13px;color:var(--ink-2);border:1px solid var(--line-strong);background:var(--panel)}
+
+.ed-back:hover{color:var(--brand);border-color:var(--brand)}
+
+.ed-work-title{font-size:15px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.ed-save{font-size:12px;color:var(--ink-3);margin-left:auto;flex-shrink:0}
+
+.ed-tools{display:flex;gap:8px;flex-shrink:0}
+
+.ed-tool{height:30px;padding:0 10px;border-radius:7px;font-size:12px;color:var(--ink-2);border:1px solid var(--line-strong);background:var(--panel)}
+
+.ed-tool:hover{color:var(--brand);border-color:var(--brand)}
+
+.ed-fmtbar{height:44px;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 18px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+
+.ed-fmtbar select{height:28px;border:1px solid var(--line-strong);border-radius:7px;background:var(--bg);color:var(--ink-2);font-size:12px;padding:0 6px;outline:none}
+
+.ed-fmtbar select:hover{border-color:var(--brand)}
+
+.fmt-bold{font-weight:700;font-family:Georgia,serif;font-size:15px;padding:0 12px}
+
+.fmt-sep{width:1px;height:18px;background:var(--line);margin:0 4px;flex-shrink:0}
+
+.fmt-label{font-size:11px;color:var(--ink-3);flex-shrink:0}
+
+.fmt-color{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.14);cursor:pointer;flex-shrink:0;padding:0}
+
+.fmt-color:hover{transform:scale(1.12);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--brand)}
+
+.fmt-color.fmt-reset{font-size:11px;color:var(--ink-2);background:var(--bg)}
+
+.fmt-color.fmt-reset:hover{color:var(--brand)}
+
+.ai-tool{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+
+.ai-tool:hover{background:var(--brand-deep);color:#fff}
+
+.ed-body{flex:1;display:flex;min-height:0}
+
+.ed-chapters{width:226px;flex-shrink:0;border-right:1px solid var(--line);background:var(--sidebar);display:flex;flex-direction:column;padding:12px 10px}
+
+.ed-ch-head{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:13px;color:var(--ink-2);padding:4px 2px 8px;flex-wrap:wrap}
+
+.ed-ch-head>span{flex:1;white-space:nowrap}
+
+.ed-ch-add{height:25px;padding:0 7px;border-radius:6px;font-size:11px;color:var(--brand);border:1px solid var(--brand);background:transparent;white-space:nowrap;flex-shrink:0}
+
+.ed-ch-add:hover{background:var(--brand-soft)}
+
+.ed-ch-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+
+.ed-rel-item{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;cursor:pointer;color:var(--ink-2);font-size:13px;margin-bottom:4px}
+
+.ed-rel-item:hover{background:rgba(42,40,35,.05)}
+
+.ed-rel-item.active{background:var(--brand-soft);color:var(--brand);font-weight:600}
+
+.ed-vol{border-top:1px solid var(--line);padding-top:6px;margin-top:4px;display:flex;flex-direction:column;gap:3px}
+
+.ed-vol-head{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;color:var(--ink);font-size:13px;font-weight:700;margin-bottom:1px;user-select:none;-webkit-user-select:none}
+
+.ed-vol-head:hover{background:rgba(42,40,35,.05)}
+
+.ed-vol-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.ed-vol-cnt{font-size:11px;color:var(--ink-3);font-weight:400;flex-shrink:0}
+
+.ed-vol-add{width:18px;height:18px;border-radius:5px;font-size:14px;line-height:1;color:var(--ink-3);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+.ed-vol-add:hover{color:var(--brand);background:var(--brand-soft)}
+
+.ed-vol-arrow{width:14px;height:14px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--ink-3);flex-shrink:0;transition:transform .15s}
+
+.ed-ch-list{display:flex;flex-direction:column;gap:3px;margin-top:2px}
+
+.ed-vol.collapsed .ed-ch-list{display:none}
+
+.ed-ch-item{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-left:12px;border-radius:8px;cursor:pointer;color:var(--ink-2);font-size:13px;user-select:none;-webkit-user-select:none}
+
+.ed-ch-item:hover{background:rgba(42,40,35,.05)}
+
+.ed-ch-item.active{background:var(--brand-soft);color:var(--brand);font-weight:600}
+
+.ed-ch-check{width:15px;height:15px;border-radius:4px;border:1px solid var(--line-strong);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:#fff;opacity:0;transition:opacity .12s}
+
+.ed-ch-item:hover .ed-ch-check{opacity:1}
+
+.ed-ch-check.on{opacity:1;background:var(--brand);border-color:var(--brand)}
+
+body.ed-batch-on .ed-ch-check{opacity:1}
+
+.ed-ch-item.sel{background:var(--brand-soft)}
+
+.ed-batch-bar{display:flex;flex-direction:column;gap:4px;padding:6px;margin-bottom:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+
+.ed-batch-row{display:flex;align-items:center;gap:4px}
+
+.ed-batch-count{flex:1;min-width:52px;color:var(--ink-2);font-size:11px}
+
+.ed-batch-btn{height:23px;padding:0 7px;border-radius:6px;font-size:11px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink-2);white-space:nowrap}
+
+.ed-batch-btn.grow{flex:1}
+
+.ed-batch-btn:hover{color:var(--brand);border-color:var(--brand)}
+
+.ed-batch-btn.danger{color:#B4472B;border-color:#E4C0B4}
+
+.ed-batch-btn.danger:hover{background:#FBF0EC}
+
+.ed-ch-add.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+
+.ed-ch-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.ed-ch-words{font-size:11px;color:var(--ink-3);flex-shrink:0}
+
+/* 拖拽排序状态 */
+
+.ed-vol-head.dragging,.ed-ch-item.dragging{opacity:.4}
+
+.ed-vol-head.drag-over,.ed-ch-item.drag-over{background:rgba(47,111,106,.12);box-shadow:inset 0 2px 0 0 var(--brand)}
+
+.ed-main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+
+.ed-ch-title{height:52px;flex-shrink:0;border:none;border-bottom:1px solid var(--line);background:transparent;padding:0 28px;font-size:19px;font-weight:700;color:var(--ink);outline:none}
+
+.ed-content{flex:1;overflow-y:auto;border:none;outline:none;background:transparent;padding:18px 28px 40px;font-size:17px;line-height:1.9;color:var(--ink);caret-color:#2F6F6A;font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;white-space:pre-wrap;word-break:break-word}
+.ed-content.para-gap > div,.ed-content.para-gap > p{margin-bottom:1em}
+
+.ed-content:empty:before{content:attr(placeholder);color:var(--ink-3);pointer-events:none}
+
+.ai-panel{
+
+  position:fixed;top:96px;right:16px;bottom:48px;width:340px;z-index:40;
+
+  background:var(--panel);border:1px solid var(--line-strong);border-radius:12px;
+
+  box-shadow:0 12px 36px rgba(42,40,35,.18);
+
+  display:flex;flex-direction:column;padding:14px;gap:10px;
+
+  transform:translateX(calc(100% + 24px));transition:transform .2s,opacity .2s;opacity:0;pointer-events:none;visibility:hidden;
+
+}
+
+.ai-panel.show{transform:translateX(0);opacity:1;pointer-events:auto;visibility:visible}
+
+.ai-head{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700}
+
+.ai-close{width:26px;height:26px;border-radius:7px;border:1px solid var(--line-strong);background:var(--bg);color:var(--ink-2);font-size:15px;line-height:1;cursor:pointer}
+
+.ai-close:hover{color:var(--brand);border-color:var(--brand)}
+
+.ai-row{display:flex;align-items:flex-start;gap:8px}
+
+.ai-lbl{font-size:12px;color:var(--ink-2);line-height:30px;width:34px;flex-shrink:0}
+
+.ai-row select{flex:1;height:30px;border:1px solid var(--line-strong);border-radius:7px;background:var(--bg);color:var(--ink-2);font-size:12px;padding:0 6px;outline:none}
+
+.ai-row.ai-note{font-size:11px;color:var(--ink-3);line-height:1.6;padding:2px 0 4px;flex-wrap:wrap}
+
+.ai-row.ai-archive-row{align-items:center;flex-wrap:wrap}
+
+.ai-archive-info{flex:1;font-size:11px;color:var(--ink-3);line-height:1.5;min-width:0}
+
+.ai-archive-btn{font-size:11px;padding:3px 8px;flex-shrink:0}
+
+.ai-row textarea{flex:1;height:64px;border:1px solid var(--line-strong);border-radius:7px;background:var(--bg);color:var(--ink);font-size:13px;padding:8px;outline:none;resize:none;line-height:1.5}
+
+.ai-row textarea:focus{border-color:var(--brand)}
+
+.ai-go{width:100%}
+
+.ai-out-wrap{flex:1;min-height:0;display:flex}
+
+.ai-out-wrap textarea{flex:1;border:1px solid var(--line-strong);border-radius:7px;background:var(--bg);color:var(--ink);font-size:13px;padding:10px;outline:none;resize:none;line-height:1.6}
+
+.ai-actions{display:flex;gap:8px}
+
+.ai-actions .btn-ghost{flex:1;height:32px;padding:0;font-size:12px}
+
+.ai-status{font-size:11px;color:var(--ink-3);min-height:16px;line-height:1.5}
+
+.ai-status.err{color:#C0392B}
+
+.ed-content:focus{background:rgba(47,111,106,.06);box-shadow:inset 0 0 0 1px rgba(47,111,106,.16);border-radius:4px}
+
+.ed-status{height:40px;flex-shrink:0;display:flex;align-items:center;gap:24px;padding:0 24px;border-top:1px solid var(--line);background:var(--bg);font-size:12px;color:var(--ink-2)}
+
+.editor-view.theme-green .ed-main,.editor-view.theme-green .ed-status{background:#E9F1E3}
+
+.editor-view.theme-green .ed-content,.editor-view.theme-green .ed-ch-title{color:#2F3B2E}
+
+.editor-view.theme-dark .ed-main,.editor-view.theme-dark .ed-status{background:#26251F}
+
+.editor-view.theme-dark .ed-ch-title,.editor-view.theme-dark .ed-content{color:#E4E1D6}
+
+/* 背景选择面板 */
+
+.ed-tool{position:relative}
+
+.ed-bg-panel{display:none;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:70;background:#fff;border:1px solid #E3DDD2;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:10px 12px;width:272px}
+
+.ed-bg-panel.open{display:block}
+
+.ed-bg-title{font-size:12px;color:#8A8478;margin:2px 2px 8px;line-height:1.5}
+
+.ed-bg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+
+.ed-bg-card{height:46px;border-radius:8px;border:2px solid transparent;cursor:pointer;background-size:cover;background-position:center;position:relative}
+
+.ed-bg-card:hover{border-color:#2F6F6A}
+
+.ed-bg-card.active{border-color:#2F6F6A;box-shadow:0 0 0 1px #2F6F6A}
+
+.ed-bg-card .lbl{position:absolute;left:3px;bottom:3px;font-size:9px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8);line-height:1;max-width:calc(100% - 6px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.ed-bg-upload{width:100%;padding:7px 0;border:1px dashed #C9C2B4;background:#FAF7F1;color:#2F6F6A;border-radius:8px;font-size:12px;cursor:pointer}
+
+.ed-bg-upload:hover{border-color:#2F6F6A;background:#F1F8F6}
+
+@media (max-width:767px){
+
+  .ed-chapters{width:150px}
+
+  .ed-content{padding:14px 16px 30px;font-size:16px}
+
+  .ed-ch-title{padding:0 16px;font-size:17px}
+
+}
+
+
+
+/* ============ 作品右键菜单与编辑弹窗 ============ */
+
+.ctx-menu{position:fixed;z-index:60;min-width:148px;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 8px 24px rgba(42,40,35,.16);padding:6px;display:none}
+
+.ctx-menu.open{display:block}
+
+.ctx-item{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;font-size:13px;color:var(--ink-2);border-radius:7px;text-align:left;background:transparent;border:none;cursor:pointer}
+
+.ctx-item:hover{background:var(--brand-soft);color:var(--brand)}
+
+.ctx-item.danger:hover{background:rgba(179,71,47,.1);color:#B3472F}
+
+.ctx-sep{height:1px;background:var(--line);margin:5px 6px}
+
+.ctx-item.hidden{display:none}
+
+#edCtxSep.hidden{display:none}
+
+
+
+/* ============ 回收站 ============ */
+
+.trash-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+
+.trash-head h2{font-size:19px;color:var(--ink);margin:0}
+
+.trash-hint{font-size:12px;color:var(--ink-3);flex:1}
+
+.trash-section{margin-bottom:26px}
+
+.trash-sec-title{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:10px}
+
+.trash-list{display:flex;flex-direction:column;gap:8px}
+
+.trash-item{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+
+.trash-item .t-name{flex:1;font-size:13px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.trash-item .t-meta{font-size:11px;color:var(--ink-3);flex-shrink:0}
+
+.trash-item .t-actions{display:flex;gap:6px;flex-shrink:0}
+
+.t-btn{height:28px;padding:0 12px;border-radius:7px;font-size:12px;cursor:pointer;border:1px solid transparent}
+
+.t-btn.restore{color:var(--brand);border-color:var(--brand);background:transparent}
+
+.t-btn.restore:hover{background:var(--brand-soft)}
+
+.t-btn.purge{color:#B3472F;border-color:rgba(179,71,47,.4);background:transparent}
+
+.t-btn.purge:hover{background:rgba(179,71,47,.1)}
+
+.trash-empty{padding:26px 0;text-align:center;font-size:13px;color:var(--ink-3)}
+
+.card-desc{font-size:12px;color:var(--ink-3);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px}
+
+#editTextarea{width:100%;min-height:96px;resize:vertical;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg);padding:10px 12px;font-size:13px;color:var(--ink);outline:none;box-sizing:border-box}
+
+#editTextarea:focus{border-color:var(--brand)}
+
+
+
+/* ===== 搜索弹窗 ===== */
+
+.modal-search{width:720px}
+
+.search-input{display:flex;gap:8px;margin-top:4px}
+
+.search-input input{flex:1;height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:8px;font-size:14px;background:var(--panel);color:var(--ink);outline:none}
+
+.search-input input:focus{border-color:var(--brand)}
+
+.search-body{max-height:52vh;overflow-y:auto;margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
+
+.search-group{font-size:12px;color:var(--ink-3);margin:12px 0 6px;padding-left:2px}
+
+.search-item{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--ink-2)}
+
+.search-item:hover{background:var(--brand-soft)}
+
+.search-item b{color:var(--ink);font-weight:600}
+
+.search-snip{font-size:12.5px;color:var(--ink-2);margin-top:4px;line-height:1.65}
+
+.search-snip mark{background:#F5E9CE;color:var(--ink);padding:0 1px;border-radius:2px}
+
+.search-empty{font-size:13px;color:var(--ink-3);padding:22px;text-align:center}
+
+/* ===== 章节历史弹窗 ===== */
+
+.modal-hist{width:760px}
+
+.hist-body{display:flex;gap:14px;height:420px;max-height:56vh;margin-top:10px}
+
+.hist-list{width:196px;flex-shrink:0;overflow-y:auto;border-right:1px solid var(--line);padding-right:8px}
+
+.hist-item{padding:8px 9px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--ink-2);line-height:1.4}
+
+.hist-item:hover{background:rgba(42,40,35,.05)}
+
+.hist-item.on{background:var(--brand-soft);color:var(--brand)}
+
+.hist-item span{display:block;font-size:11px;color:var(--ink-3);margin-top:2px}
+
+.hist-prev{flex:1;min-width:0;overflow-y:auto;font-size:13px;line-height:1.9;white-space:pre-wrap;word-break:break-word;color:var(--ink-2)}
+
+.hist-empty{font-size:12.5px;color:var(--ink-3);padding:14px 8px}
+
+/* 数据与备份 */
+
+.backup-row{display:flex;gap:8px;margin:8px 0 6px}
+
+.backup-row .btn-ghost{flex:1}
+
+.btn-solid:disabled,.btn-ghost:disabled{opacity:.5;cursor:default}
+
+/* ===== 查找替换弹窗 ===== */
+
+.rp-modal{width:560px}
+
+.rp-scope{display:flex;gap:18px;align-items:center;margin:2px 0 12px;font-size:13px;color:#4A4A44}
+
+.rp-opt{display:flex;align-items:center;gap:6px;cursor:pointer}
+
+.rp-case{margin-left:auto;color:#8A8578;font-size:12px}
+
+.rp-sum{font-size:12.5px;line-height:1.6;color:#6E6A5D;background:#F6F3EC;border-radius:6px;padding:8px 10px;margin-bottom:8px}
+
+.rp-list{max-height:236px;overflow:auto;border:1px solid #EAE5D8;border-radius:6px;display:none;background:#fff}
+
+.rp-list.on{display:block}
+
+.rp-item{padding:8px 10px;border-bottom:1px solid #F3EFE5;font-size:12.5px;color:#3A3A34;display:flex;gap:8px;align-items:baseline;cursor:pointer}
+
+.rp-item:last-child{border-bottom:none}
+
+.rp-item:hover{background:#F6F3EC}
+
+.rp-item b{font-weight:600;font-size:13px;color:#2F6F6A;flex:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.rp-item em{font-style:normal;color:#9A9484;font-size:11.5px;flex:none}
+
+.rp-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6B675C}
+
+.rp-item mark{background:#FBE9A9;color:#7A5A10;border-radius:2px;padding:0 1px}
+.rp-ch{display:flex;gap:8px;align-items:baseline;padding:6px 10px;background:#F7F4EC;border-bottom:1px solid #EAE5D8;font-size:12px;color:#8C8776}
+.rp-ch b{font-weight:600;color:#2F6F6A;font-size:12.5px}
+.rp-ch em{font-style:normal;font-size:11.5px;color:#9A9484}
+.rp-item .rp-no{font-style:normal;color:#9A9484;font-size:11.5px;flex:none;min-width:44px}
+::highlight(rp-all){background:#FCEFB4}
+::highlight(rp-cur){background:#F3B84E}
+.rp-bar{position:fixed;right:26px;bottom:34px;z-index:60;display:none;align-items:center;gap:6px;padding:7px 10px;border-radius:20px;background:rgba(47,52,48,.94);color:#fff;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.rp-bar.on{display:flex}
+.rp-bar #rpBarPos{color:#EDEBE3;margin-right:2px}
+.rp-bar button{width:24px;height:24px;border:none;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:14px;line-height:1;cursor:pointer;padding:0}
+.rp-bar button:hover{background:rgba(255,255,255,.28)}
+
+.rp-empty{padding:14px;text-align:center;color:#9A9484;font-size:12.5px}
+
+/* 今日目标设定 */
+
+.goal-head #goalText{margin-left:12px}
+
+.goal-set{display:flex;align-items:center;gap:6px;margin-left:auto}
+
+.goal-set input{width:88px;height:28px;border:1px solid #E2DCCB;border-radius:6px;background:#fff;padding:0 8px;font-size:13px;color:#3A3A34}
+
+.goal-btn{height:28px;padding:0 12px;border:1px solid #E2DCCB;background:#fff;border-radius:6px;font-size:12.5px;color:#2F6F6A;cursor:pointer}
+
+.goal-btn:hover{background:#F2F7F6;border-color:#2F6F6A}
+
+.ed-chapters.trash-open .ed-ch-list{display:none}
+.ed-trash-entry{display:flex;align-items:center;gap:6px;width:100%;height:26px;margin:0 0 7px;padding:0 8px;border-radius:7px;border:1px dashed var(--line-strong);background:transparent;font-size:11.5px;color:var(--ink-2);cursor:pointer;flex-shrink:0}
+.ed-trash-entry:hover{color:var(--brand);border-color:var(--brand);background:var(--brand-soft)}
+.ed-trash-entry.has{border-style:solid;border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+.ed-trash-entry .et-ico{font-size:12px;line-height:1}
+.ed-trash-panel{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
+.ed-trash-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:var(--ink-2);padding:2px 2px 4px}
+.ed-trash-title{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-trash-close{height:24px;padding:0 8px;border-radius:6px;font-size:11px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink-2);cursor:pointer;flex-shrink:0}
+.ed-trash-close:hover{color:var(--brand);border-color:var(--brand)}
+.ed-trash-tabs{display:flex;gap:4px;align-items:center}
+.ed-trash-tab{height:25px;padding:0 8px;border-radius:6px;border:1px solid var(--line-strong);background:var(--panel);font-size:11px;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.ed-trash-tab.active{background:var(--brand-soft);border-color:var(--brand);color:var(--brand);font-weight:600}
+.ed-trash-clear{margin-left:auto;height:25px;padding:0 7px;border-radius:6px;border:1px solid rgba(179,71,47,.45);background:transparent;font-size:11px;color:#B3472F;cursor:pointer}
+.ed-trash-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+.ed-trash-item{border:1px solid var(--line);border-radius:8px;padding:8px 9px;background:var(--panel)}
+.ed-trash-item .et-name{font-size:12.5px;color:var(--ink);word-break:break-all;line-height:1.45}
+.ed-trash-item .et-meta{font-size:10.5px;color:var(--ink-3);margin-top:3px;line-height:1.4}
+.ed-trash-item .et-acts{display:flex;gap:6px;margin-top:7px}
+.ed-trash-item .et-btn{flex:1;height:24px;border-radius:6px;border:1px solid var(--line-strong);background:transparent;font-size:11px;cursor:pointer;color:var(--ink-2)}
+.ed-trash-item .et-btn.restore{color:var(--brand);border-color:var(--brand)}
+.ed-trash-item .et-btn.restore:hover{background:var(--brand-soft)}
+.ed-trash-item .et-btn.purge{color:#B3472F;border-color:rgba(179,71,47,.45)}
+.ed-trash-empty{font-size:11.5px;color:var(--ink-3);text-align:center;padding:26px 6px}
+</style>
+
+</head>
+
+<body>
+
+<div class="app">
+
+
+
+  <!-- ===== 左侧导航 ===== -->
+
+  <aside class="sidebar">
+
+    <div class="conn-panel">
+
+      <div class="conn-item" id="connSvr">
+
+        <span class="conn-dot" id="svrDot"></span>
+
+        <span class="conn-label">云服务器</span>
+
+        <span class="conn-state" id="svrState">未连接</span>
+
+        <button class="conn-btn" id="svrLoginBtn">设置</button>
+
+      </div>
+
+      <div class="conn-item" id="connNet">
+
+        <span class="conn-dot" id="netDot"></span>
+
+        <span class="conn-label">网盘</span>
+
+        <span class="conn-state" id="netState">未连接</span>
+
+      </div>
+
+    </div>
+
+    <nav class="nav" id="nav">
+
+      <button class="nav-item" data-view="novel">
+
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+
+        长篇小说
+
+      </button>
+
+      <button class="nav-item" data-view="short">
+
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 6v6"/><path d="M9 9h6"/></svg>
+
+        短篇小说
+
+      </button>
+
+      <button class="nav-item" data-view="drama">
+
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 10h16"/><path d="M4 14h16"/><path d="M4 18h10"/><path d="M20 12v5a2 2 0 0 1-2 2"/></svg>
+
+        短剧剧本
+
+      </button>
+
+      <button class="nav-item" data-view="library">
+
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7"/><path d="M9 11h5"/></svg>
+
+        素材库
+
+      </button>
+
+      <button class="nav-item" data-view="stats">
+
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg>
+
+        码字统计
+
+      </button>
+
+    </nav>
+
+    <div class="sidebar-foot">
+
+      <div class="side-ver">炫阅写作 v0.6.33 · 本地版</div>
+
+    </div>
+
+  </aside>
+
+
+
+  <!-- ===== 主区域 ===== -->
+
+  <main class="main">
+
+    <header class="topbar">
+
+      <div class="view-title">
+
+        <h1 id="viewTitle">长篇小说</h1>
+
+        <span class="view-count" id="viewCount"></span>
+
+      </div>
+
+      <div class="topbar-actions">
+
+        <span class="sync-badge">本地已保存</span>
+
+        <button class="btn" id="settingsBtn">
+
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+
+          <span class="b-label">设置</span>
+
+        </button>
+
+        <button class="btn" id="trashBtn">
+
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+
+          <span class="b-label">回收站</span>
+
+        </button>
+
+        <button class="btn" id="globalSearchBtn" title="搜索书稿正文与素材库（Ctrl+Shift+F）">
+
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+
+          <span class="b-label">搜索</span>
+
+        </button>
+
+        <button class="btn" id="importBtn">
+
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+
+          <span class="b-label">导入</span>
+
+        </button>
+
+        <button class="btn primary" id="newBtn">
+
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+
+          <span class="b-label">新建</span>
+
+        </button>
+
+      </div>
+
+    </header>
+
+
+
+    <!-- ===== 书库批量操作条（选中作品后出现） ===== -->
+
+    <div class="batch-bar" id="batchBar">
+
+      <span class="batch-count" id="batchCount"></span>
+
+      <span class="spacer"></span>
+
+      <button class="batch-btn" id="batchAll">全选</button>
+
+      <button class="batch-btn primary" id="batchExport">批量导出</button>
+
+      <button class="batch-btn danger" id="batchTrash">批量删除</button>
+
+      <button class="batch-btn" id="batchClear">取消选择</button>
+
+    </div>
+
+
+
+    <!-- 多书标签：主页也能看到并切回已打开的书 -->
+    <div class="ed-tabs-bar on-home" id="edTabsHome" style="display:none"></div>
+
+    <div class="scroll" id="scrollArea">
+
+
+
+      <!-- ===== 视图：长篇小说 ===== -->
+
+      <section class="view" id="view-novel" data-type="novel">
+
+        <div class="works-grid" id="grid-novel"></div>
+
+      </section>
+
+
+
+      <!-- ===== 视图：短篇小说 ===== -->
+
+      <section class="view" id="view-short" data-type="short">
+
+        <div class="works-grid" id="grid-short"></div>
+
+      </section>
+
+
+
+      <!-- ===== 视图：短剧剧本 ===== -->
+
+      <section class="view" id="view-drama" data-type="drama">
+
+        <div class="works-grid" id="grid-drama"></div>
+
+      </section>
+
+
+
+      <!-- ===== 视图：素材库 ===== -->
+
+      <section class="view" id="view-library">
+
+        <div class="lib-bar">
+
+          <span class="lib-path" id="libPath"></span>
+
+          <div class="lib-actions">
+
+            <button class="btn" id="libStyleOpen" title="打开学习档案文件夹（素材库根目录下的 .style）">学习档案</button>
+
+            <button class="btn" id="libPathBtn">更改路径</button>
+
+            <button class="btn" id="libOpenBtn">打开库文件夹</button>
+
+            <button class="btn" id="libRefreshBtn">刷新</button>
+
+            <button class="btn" id="libImportBtn">导入文件</button>
+
+          </div>
+
+        </div>
+
+        <div class="lib-learn-row">
+
+          <span class="lib-learn-chip" id="libLearnStatus">AI 学习：准备中…</span>
+
+          <span class="lib-learn-path">学习档案位置：<code id="libStylePath">读取中…</code>（迁移时把素材库整个目录复制走，档案跟着一起走）</span>
+
+        </div>
+
+        <div class="lib-tip">支持 txt / docx / doc / pdf。可直接放入文件夹，或点「导入文件」。软件打开后会在后台按分类自动学习：先分批精读素材，再逐层归纳成「细分层 → 组层 → 库层」三层风格档案（个人素材库不参与）。写作时只参考当前类型对应的那几层，长篇、短篇、剧本（含脑洞 / 传统 / 新媒体）之间不串味；素材有增删改会自动重学。</div>
+
+        <div class="lib-card tpl-card">
+
+          <div class="lib-card-head">
+
+            <h3>模板库<span class="count" id="tplCount">0 个模板</span></h3>
+
+            <div class="lib-actions">
+
+              <button class="btn" id="tplImportBtn">导入模板</button>
+
+              <button class="btn" id="tplOpenBtn">打开模板文件夹</button>
+
+              <button class="btn" id="tplRefreshBtn">刷新</button>
+
+            </div>
+
+          </div>
+
+          <div class="lib-tip" style="margin:12px 14px 0">模板是「结构与写法」的范本（txt / docx / doc），文件名就是模板名。写正文或生成章节时，在 AI 面板里选一个模板，就会照着它的结构、篇幅分配和节奏写；不选就自由写。模板库独立存放，不参与素材库的自动学习。</div>
+
+          <div class="lib-path" style="padding:10px 14px 0">模板位置：<code id="tplPathTxt">读取中…</code>（迁移时把素材库整个目录复制走，模板跟着一起走）</div>
+
+          <div class="tpl-list" id="tplList"></div>
+
+        </div>
+
+        <div id="libContainer"></div>
+
+        <div class="lib-preview" id="libPreview" style="display:none">
+
+          <div class="lib-preview-head">
+
+            <span id="libPreviewName"></span>
+
+            <button class="btn-ghost" id="libPreviewClose">关闭预览</button>
+
+          </div>
+
+          <pre id="libPreviewText"></pre>
+
+        </div>
+
+      </section>
+
+
+
+      <div class="modal-mask" id="bookExpMask">
+        <div class="modal be-modal" style="width:460px">
+          <div class="be-head"><span>批量导出</span><button class="be-x" id="bookExpClose">×</button></div>
+          <div class="be-opts" style="border-top:none">
+            <label>导出方式</label>
+            <select id="bookExpMode">
+              <option value="merge">合并成一个文档</option>
+              <option value="each">每个单独导出</option>
+            </select>
+            <span class="sep"></span>
+            <label>文件格式</label>
+            <select id="bookExpFormat">
+              <option value="txt">TXT 纯文本</option>
+              <option value="docx">Word（.docx）</option>
+              <option value="doc">Word 97-2003（.doc）</option>
+              <option value="pdf">PDF</option>
+            </select>
+          </div>
+          <div class="be-foot">
+            <span class="be-hint" id="bookExpHint">已选 0 部作品</span>
+            <button class="btn primary" id="bookExpDo">导出</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-mask" id="batchExpMask">
+
+        <div class="modal be-modal">
+
+          <div class="be-head"><span>批量导出</span><button class="be-x" id="batchExpClose">×</button></div>
+
+          <div class="be-body">
+
+            <div class="be-tree" id="batchExpTree"></div>
+
+            <div class="be-prev" id="batchExpPrev"></div>
+
+          </div>
+
+    <div class="be-opts">
+
+
+
+      <label>导出方式</label>
+
+
+
+      <select id="batchExpMode">
+
+
+
+        <option value="merge">合并成一个文档</option>
+
+
+
+        <option value="each">每个单独导出</option>
+
+
+
+      </select>
+
+
+
+      <span class="sep"></span>
+
+
+
+      <label>文件格式</label>
+
+
+
+      <select id="batchExpFormat">
+
+
+
+        <option value="txt">TXT 纯文本</option>
+
+
+
+        <option value="docx">Word（.docx）</option>
+
+
+
+        <option value="doc">Word 97-2003（.doc）</option>
+
+
+
+        <option value="pdf">PDF</option>
+
+
+
+      </select>
+
+
+
+    </div>
+
+
+
+          <div class="be-foot">
+
+
+
+      <span class="be-hint" id="batchExpHint">请选择导出章节</span>
+
+            <button class="btn primary" id="batchExpDo" disabled>导出</button>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+
+      <!-- ===== 视图：码字统计 ===== -->
+
+      <section class="view" id="view-stats">
+
+        <div class="stat-cards">
+
+          <div class="stat-card">
+
+            <div class="stat-label"><span class="dot"></span>今日码字</div>
+
+            <div class="stat-value" id="stToday">0<small>字</small></div>
+
+            <div class="stat-sub" id="stTodaySub"></div>
+
+          </div>
+
+          <div class="stat-card">
+
+            <div class="stat-label"><span class="dot"></span>本周码字</div>
+
+            <div class="stat-value" id="stWeek">0<small>字</small></div>
+
+            <div class="stat-sub">近 7 天累计</div>
+
+          </div>
+
+          <div class="stat-card">
+
+            <div class="stat-label"><span class="dot"></span>本月码字</div>
+
+            <div class="stat-value" id="stMonth">0<small>字</small></div>
+
+            <div class="stat-sub">本月累计</div>
+
+          </div>
+
+          <div class="stat-card">
+
+            <div class="stat-label"><span class="dot"></span>累计码字</div>
+
+            <div class="stat-value" id="stTotal">0<small>字</small></div>
+
+            <div class="stat-sub">全部作品合计</div>
+
+          </div>
+
+        </div>
+
+
+
+        <div class="goal-block">
+
+          <div class="goal-head"><b>今日目标</b><span id="goalText">0 / 4,000 字</span><span class="goal-set"><input id="goalInput" type="number" min="0" step="500" value="4000" title="每天计划写多少字"><button class="goal-btn" id="goalSave" type="button">设定</button></span></div>
+
+          <div class="goal-bar"><i id="goalBar"></i></div>
+
+          <div class="goal-note" id="goalNote"></div>
+
+        </div>
+
+
+
+        <div class="chart-block">
+
+          <div class="chart-head"><h3>近 7 天码字量</h3><span id="chartTotal"></span></div>
+
+          <div id="weekChart"></div>
+
+        </div>
+
+      </section>
+
+
+
+      <!-- ===== 视图：回收站 ===== -->
+
+      <section class="view" id="trashView">
+
+        <div class="trash-head">
+
+          <h2>回收站</h2>
+
+          <span class="trash-hint">删除的书籍与章节会暂存于此，可随时恢复或彻底删除</span>
+
+          <button class="btn" id="trashBackBtn">
+
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+
+            返回
+
+          </button>
+
+        </div>
+
+        <div class="trash-section">
+
+          <div class="trash-sec-title">书籍回收站（<span id="trashBookCount">0</span>）</div>
+
+          <div class="trash-list" id="trashBooks"></div>
+
+        </div>
+
+        <div class="trash-section" id="trashChSection" style="display:none">
+
+          <div class="trash-sec-title">未归属章节（原书已删除）（<span id="trashChCount">0</span>）</div>
+
+          <div class="trash-list" id="trashChapters"></div>
+
+        </div>
+
+      </section>
+
+    </div>
+
+  </main>
+
+</div>
+
+
+
+<!-- ===== 写作编辑器视图 ===== -->
+
+<section class="editor-view" id="editorView">
+
+  <header class="ed-topbar">
+
+    <button class="ed-back" id="edBack">
+
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+
+      返回
+
+    </button>
+
+    <div class="ed-work-title" id="edWorkTitle"></div>
+
+    <div class="ed-save" id="edSaveState"></div>
+
+    <div class="ed-tools">
+
+      <button class="ed-tool" id="edExportChapter" title="导出当前章节为 TXT">导出章节</button>
+
+      <button class="ed-tool" id="edExportBook" title="导出整本书为 TXT">导出书籍</button>
+
+      <button class="ed-tool" id="edExportWord" title="导出整本书为 Word（.docx，分卷分章、正文首行缩进）">导出 Word</button>
+
+      <button class="ed-tool" id="edReplace" title="查找替换：当前章或整本书，替换前可先看命中">查找替换</button>
+
+      <button class="ed-tool" id="edHistory" title="查看本章历史版本（切换章节时自动留存）">历史</button>
+
+      <span class="fmt-sep"></span>
+
+      <button class="ed-tool" id="edFontMinus" title="减小字号">A-</button>
+
+      <button class="ed-tool" id="edFontPlus" title="增大字号">A+</button>
+
+      <button class="ed-tool" id="edTheme" title="选择背景">背景</button>
+
+      <div class="ed-bg-panel" id="edBgPanel">
+
+        <div class="ed-bg-title">选择背景（点击色卡应用，自定义背景自动拉伸填满编辑区）</div>
+
+        <div class="ed-bg-grid" id="edBgGrid"></div>
+
+        <button class="ed-bg-upload" id="edBgUpload" type="button">＋ 上传自定义背景</button>
+
+      </div>
+
+      <button class="ed-tool" id="edFull" title="全屏 / 退出全屏">全屏</button>
+
+    </div>
+
+  </header>
+
+  <!-- 多书标签：编辑中可直接切到另一本 -->
+  <div class="ed-tabs-bar" id="edTabsEditor" style="display:none"></div>
+
+  <div class="ed-fmtbar">
+
+    <select id="fmtFont" title="选择字体">
+
+      <option value="">默认字体</option>
+
+      <option value="宋体">宋体</option>
+
+      <option value="黑体">黑体</option>
+
+      <option value="楷体">楷体</option>
+
+      <option value="仿宋">仿宋</option>
+
+      <option value="微软雅黑">微软雅黑</option>
+
+      <option value="__pickfont__">＋ 上传自定义字体…</option>
+
+    </select>
+
+    <select id="fmtSize" title="选择字号">
+
+      <option value="">默认字号</option>
+
+      <option value="12px">12</option>
+
+      <option value="14px">14</option>
+
+      <option value="16px">16</option>
+
+      <option value="18px">18</option>
+
+      <option value="20px">20</option>
+
+      <option value="24px">24</option>
+
+      <option value="28px">28</option>
+
+      <option value="32px">32</option>
+
+      <option value="36px">36</option>
+
+    </select>
+
+    <button class="ed-tool fmt-bold" id="fmtBold" title="加粗">B</button>
+
+    <span class="fmt-sep"></span>
+
+    <span class="fmt-label">文字颜色</span>
+
+    <button class="fmt-color" data-c="#C0392B" title="红色" style="background:#C0392B"></button>
+
+    <button class="fmt-color" data-c="#D35400" title="橙色" style="background:#D35400"></button>
+
+    <button class="fmt-color" data-c="#1E8449" title="绿色" style="background:#1E8449"></button>
+
+    <button class="fmt-color" data-c="#2471A3" title="蓝色" style="background:#2471A3"></button>
+
+    <button class="fmt-color" data-c="#7D3C98" title="紫色" style="background:#7D3C98"></button>
+
+    <button class="fmt-color fmt-reset" data-c="default" title="恢复默认文字色">A</button>
+
+    <span class="fmt-sep"></span>
+
+    <span class="fmt-label">文字底色</span>
+
+    <button class="fmt-color" data-bg="#FDE68A" title="黄色高亮" style="background:#FDE68A"></button>
+
+    <button class="fmt-color" data-bg="#D1F2EB" title="绿色高亮" style="background:#D1F2EB"></button>
+
+    <button class="fmt-color" data-bg="#FADBD8" title="粉色高亮" style="background:#FADBD8"></button>
+
+    <button class="fmt-color" data-bg="#D6EAF8" title="蓝色高亮" style="background:#D6EAF8"></button>
+
+    <button class="fmt-color fmt-reset" data-bg="clear" title="清除文字底色">无</button>
+
+    <span class="fmt-sep"></span>
+
+    <button class="ed-tool" id="fmtIndent" title="一键排版（按设置空两格/不空格）">排版</button>
+
+    <button class="ed-tool ai-tool" id="aiFlowBtn" title="AI 创作助手（设定 / 大纲 / 细纲 / 正文）">创作</button>
+
+    <button class="ed-tool ip-tool" id="ipAdaptBtn" title="小说 IP 改编（上传小说 → 扒设定/大纲/剧情 → 剧本设定/大纲/细纲 → 分集正文）">IP</button>
+
+    <button class="ed-tool ai-tool" id="fmtAi" title="AI 写作">AI</button>
+
+  </div>
+
+  <div class="ed-body">
+
+    <aside class="ed-chapters">
+
+      <div class="ed-ch-head"><span>章节</span><button class="ed-ch-add" id="edBatchBtn" title="批量选择章节">批量</button><button class="ed-ch-add" id="edAddVol" title="新建卷">+ 卷</button><button class="ed-ch-add" id="edAddChapter" title="新建章节">+ 章</button></div>
+
+      <button class="ed-trash-entry" id="edTrashBtn" title="本书的卷 / 章节回收站"><span class="et-ico">♻</span><span id="edTrashBtnText">回收站</span></button>
+      <div class="ed-batch-bar" id="edBatchBar" style="display:none">
+
+        <div class="ed-batch-row"><span class="ed-batch-count" id="edBatchCount">已选 0</span><button class="ed-batch-btn" id="edBatchAll">全选</button></div>
+
+        <div class="ed-batch-row"><button class="ed-batch-btn grow" id="edBatchExport">导出</button><button class="ed-batch-btn grow danger" id="edBatchDel">删除</button><button class="ed-batch-btn grow" id="edBatchClear">取消</button></div>
+
+      </div>
+
+      <div class="ed-ch-list" id="edChList"></div>
+      <div class="ed-trash-panel" id="edTrashPanel" style="display:none"><div class="ed-trash-head"><span class="ed-trash-title" id="edTrashTitle">回收站</span><button class="ed-trash-close" id="edTrashClose">关闭</button></div><div class="ed-trash-tabs"><button class="ed-trash-tab active" data-tab="vol">卷 <span id="edTrashVolCount">0</span></button><button class="ed-trash-tab" data-tab="ch">章节 <span id="edTrashChCount">0</span></button><button class="ed-trash-clear" id="edTrashClear">清空</button></div><div class="ed-trash-list" id="edTrashList"></div></div>
+
+    </aside>
+
+    <main class="ed-main">
+
+      <input class="ed-ch-title" id="edChTitle" placeholder="章节标题" maxlength="60">
+
+      <div class="ed-content" id="edContent" contenteditable="true" placeholder="开始写作……"></div>
+
+    </main>
+
+  </div>
+
+  <footer class="ed-status">
+
+    <span id="edChWords">本章 0 字</span>
+
+    <span id="edTotalWords">全书 0 字</span>
+
+  </footer>
+
+</section>
+
+
+
+<!-- ===== AI 创作助手弹窗（设定 / 大纲 / 细纲 / 正文） ===== -->
+
+<div class="modal-mask" id="aiFlowMask">
+
+  <div class="modal modal-wide ai-flow-modal">
+
+    <h2>AI 创作助手<span class="ai-flow-type" id="aiFlowType"></span></h2>
+
+    <div class="ai-flow-tabs">
+
+      <button class="ai-flow-tab active" data-step="topic">选题</button>
+
+      <button class="ai-flow-tab" data-step="setting">设定</button>
+
+      <button class="ai-flow-tab" data-step="outline">大纲</button>
+
+      <button class="ai-flow-tab" data-step="detail">细纲</button>
+
+      <button class="ai-flow-tab" data-step="body">正文</button>
+
+    </div>
+
+    <div class="ai-flow-ex">
+
+      <span class="ai-flow-ex-lbl">参考例文（所有生成步骤共用；只借鉴写法与结构，禁止复制语句。支持 .txt / .doc / .docx）：</span>
+
+      <button class="btn-ghost ai-flow-ex-add" id="aiFlowAddEx">+ 上传例文</button>
+
+      <div class="ai-flow-ex-list" id="aiFlowExList"></div>
+
+    </div>
+
+    <div class="ai-flow-tpl">
+
+      <span class="ai-flow-ex-lbl">模板（可选，不选就自由写）：</span>
+
+      <select class="ai-flow-tpl-sel" id="aiFlowTplSel"><option value="">不使用模板</option></select>
+
+      <span class="ai-flow-tpl-info" id="aiFlowTplInfo">不套模板</span>
+
+    </div>
+
+    <div class="ai-flow-tpl" id="aiFlowEpisodesRow" style="display:none">
+
+      <span class="ai-flow-ex-lbl">全剧集数：</span>
+
+      <input type="number" id="aiFlowEpisodes" value="60" min="1" max="999" style="width:88px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:13px">
+
+      <span class="ai-flow-tpl-info" id="aiFlowEpisodesHint">集（设定、大纲、细纲都按这个集数来；正文生成前可在「生成集号」里改区间）</span>
+
+    </div>
+
+    <div class="ai-flow-step" id="aiFlowStepTopic">
+
+      <div class="ai-flow-mode" id="aiFlowModeRow">
+
+        <span class="ai-flow-mode-lbl">创作模式：</span>
+
+        <button class="ai-flow-mode-btn active" data-mode="original">原创</button>
+
+        <button class="ai-flow-mode-btn" data-mode="mimic">高仿</button>
+
+        <button class="ai-flow-mode-btn" data-mode="exact">1:1 高仿</button>
+
+      </div>
+
+      <div class="ai-flow-mode-tip" id="aiFlowModeTip">按你的想法自由创作，例文仅参考写法，禁止照搬例文原句。</div>
+
+      <div class="ai-flow-mode" id="aiFlowChannelRow">
+
+        <span class="ai-flow-mode-lbl">频向：</span>
+
+        <button class="ai-flow-mode-btn active" data-channel="any">不限</button>
+
+        <button class="ai-flow-mode-btn" data-channel="male">男频</button>
+
+        <button class="ai-flow-mode-btn" data-channel="female">女频</button>
+
+      </div>
+
+      <div class="form-tip">先输入创作想法，AI 会给出多个选题方向（生成数量可选 1-10 个）；方向可直接修改或重新生成，点「选用」进入设定，也可「跳过」直接进入设定。每次生成前都会重新通读当前设定、大纲、细纲与已写正文的最新版本（含你刚手改的内容）。</div>
+
+      <textarea class="ai-flow-text ai-flow-idea" id="aiFlowIdeaText" placeholder="输入创作想法：题材、主角、核心看点、目标读者、期望风格等……"></textarea>
+
+      <div class="ai-flow-chars-row">
+
+        <label>生成数量</label>
+
+        <input type="number" id="aiFlowTopicCount" value="5" min="1" max="10">
+
+        <button class="btn-solid" id="aiFlowGenTopics">AI 生成选题方向</button>
+
+        <button class="btn-ghost" id="aiFlowSkipTopic">跳过选题，直接设定</button>
+
+      </div>
+
+      <div class="ai-flow-topic-list" id="aiFlowTopicList"></div>
+
+    </div>
+
+    <div class="ai-flow-step" id="aiFlowStepSetting" style="display:none">
+
+      <div class="ai-flow-chars-row" id="aiFlowShortCharsRow" style="display:none">
+
+        <label>每章字数</label>
+
+        <input type="number" id="aiFlowShortChars" value="1000" min="200" max="6000">
+
+        <span class="ai-flow-hint">短篇：按「正文预估字数 ÷ 每章字数」推算章数，默认 1000 字/章</span>
+
+      </div>
+
+      <div class="ai-flow-chars-row" id="aiFlowTargetRow" style="display:none">
+
+        <label>正文预估字数</label>
+
+        <input type="number" id="aiFlowTargetWords" value="8000" min="500" max="200000">
+
+        <span class="ai-flow-hint" id="aiFlowTargetHint">字（只算正文，不含设定、大纲、细纲和导语；AI 按「每章字数」推算章数，设定、大纲、细纲都按这个量级来）</span>
+
+      </div>
+
+      <div class="form-tip">下面显示的是从「作品相关」卷里标题含「设定」的章节抓来的内容，这里不能直接改——要改就去作品相关改那一章，每次生成前都会自动重读最新版本。AI 生成的结果会新建章节「（新）设定」，不覆盖你手写的内容。</div>
+
+      <textarea class="ai-flow-text" id="aiFlowSettingText" placeholder="（作品相关里还没有「设定」章节，去书里写一章标题含「设定」的即可）"></textarea>
+
+      <div class="ai-flow-actions">
+
+        <button class="btn-solid" id="aiFlowGenSetting">AI 生成设定</button>
+
+      </div>
+
+    </div>
+
+    <div class="ai-flow-step" id="aiFlowStepOutline" style="display:none">
+
+      <div class="form-tip">下面显示的是作品相关里标题含「大纲」的章节内容，同样以作品相关为准，改了那一章这里就会跟着变。AI 生成的结果会新建章节「（新）大纲」。</div>
+
+      <textarea class="ai-flow-text" id="aiFlowOutlineText" placeholder="（作品相关里还没有「大纲」章节，去书里写一章标题含「大纲」的即可）"></textarea>
+
+      <div class="ai-flow-actions">
+
+        <button class="btn-solid" id="aiFlowGenOutline">AI 生成大纲</button>
+
+      </div>
+
+    </div>
+
+    <div class="ai-flow-step" id="aiFlowStepDetail" style="display:none">
+
+      <div class="form-tip">细纲写在作品相关里，章节名用「10w（1-50）」「10w（21-50）」「20w（51-60）」这类：前面是这段细纲的总字数，括号里是覆盖的起止章号。可以有多个，按起始章号合并；正文生成时章号就按括号里的区间走（每章默认 2000 字，不严格按字数换算）。细纲页可以直接指定要写哪几章（默认从第一个没写完的章开始，跨度 20 章）；那一章只写了半截的话就接着半截往下写。</div>
+
+      <div class="ai-flow-chars-row" id="aiFlowDetailRangeRow">
+
+        <label>生成章号</label>
+
+        <input type="number" id="aiFlowDetailFrom" value="1" min="1" max="9999" style="width:78px">
+
+        <span class="ai-flow-hint">到</span>
+
+        <input type="number" id="aiFlowDetailTo" value="20" min="1" max="9999" style="width:78px">
+
+        <span class="ai-flow-hint" id="aiFlowDetailUnit">章</span>
+
+      </div>
+
+      <div class="ai-flow-hint" id="aiFlowDetailRange" style="margin:-2px 0 8px"></div>
+
+      <textarea class="ai-flow-text" id="aiFlowDetailText" placeholder="（作品相关里还没有细纲章节，去书里写一章标题像「10w（1-50）」的即可）"></textarea>
+
+      <div class="ai-flow-actions">
+
+        <button class="btn-solid" id="aiFlowGenDetail">AI 生成细纲</button>
+
+      </div>
+
+    </div>
+
+    <div class="ai-flow-step" id="aiFlowStepBody" style="display:none">
+
+      <div class="form-tip" id="aiFlowBodyTip">正文按细纲逐章生成到当前书的目录；可以只挑一段章号来生成，已有正文的章会接着往下写；不满意可修改细纲或字数后重新生成。</div>
+
+      <div class="ai-flow-chars-row" id="aiFlowDetailSourceRow">
+
+        <label>细纲来源</label>
+
+        <select id="aiFlowDetailSource" style="min-width:230px"></select>
+
+      </div>
+
+      <div class="ai-flow-chars-row" id="aiFlowBodyRangeRow">
+
+        <label>生成章号</label>
+
+        <input type="number" id="aiFlowBodyFrom" value="1" min="1" max="9999" style="width:78px">
+
+        <span class="ai-flow-hint">到</span>
+
+        <input type="number" id="aiFlowBodyTo" value="20" min="1" max="9999" style="width:78px">
+
+        <span class="ai-flow-hint" id="aiFlowBodyRangeHint">第几章到第几章</span>
+
+      </div>
+
+      <div class="ai-flow-hint" id="aiFlowBodyRangeTip" style="margin:-4px 0 8px;color:var(--ink-2)"></div>
+
+      <div class="ai-flow-chars-row" id="aiFlowCharsRow">
+
+        <label>每章字数</label>
+
+        <input type="number" id="aiFlowChars" value="2000" min="100" max="20000">
+
+        <span class="ai-flow-hint">生成过程中可随时修改，下一章立即生效</span>
+
+      </div>
+
+      <div class="ai-flow-chars-row" id="aiFlowTotalRow" style="display:none">
+
+        <label>正文字数</label>
+
+        <input type="number" id="aiFlowTotal" value="3000" min="200" max="100000">
+
+        <span class="ai-flow-hint">字（只算正文，不含作品相关里的设定、大纲、细纲和导语）</span>
+
+      </div>
+
+      <div class="ai-flow-actions">
+
+        <button class="btn-solid" id="aiFlowGenBody">开始生成正文</button>
+
+        <button class="btn-ghost" id="aiFlowStopBody" style="display:none">停止生成</button>
+
+      </div>
+
+      <div class="ai-flow-info" id="aiFlowBodyInfo">尚未生成</div>
+
+    </div>
+
+    <div class="ai-flow-status" id="aiFlowStatus"></div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="aiFlowClose">关闭</button>
+
+      <button class="btn-solid" id="aiFlowGrab">从作品相关抓取</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<input type="file" id="aiFlowExInput" multiple accept=".txt,.doc,.docx" hidden>
+
+
+
+<!-- ===== 小说 IP 改编（短剧剧本专用） ===== -->
+
+<div class="modal-mask" id="ipMask">
+
+  <div class="modal modal-wide ai-flow-modal ip-modal">
+
+    <h2>小说 IP 改编<span class="ai-flow-type" id="ipBook"></span></h2>
+
+    <div class="form-tip">上传小说全文（.txt / .doc / .docx，可多选；也可以直接粘贴），AI 会先通读扒出设定、人物、大纲与剧情，再重排成短剧剧本的设定、分集大纲、分集细纲，最后按集生成正文。原著文本只在本次打开软件时保留；扒取与生成结果全部写进「作品相关」卷，随时可手改，下一步自动读最新版本。</div>
+
+
+
+    <div class="ip-sec">
+
+      <div class="ip-sec-head"><span>① 原著正文</span><span class="ip-sec-hint" id="ipNovelInfo">0 字</span></div>
+
+      <div class="ai-flow-chars-row">
+
+        <button class="btn-ghost" id="ipUploadBtn">+ 上传小说文件</button>
+
+        <button class="btn-ghost" id="ipClearNovel">清空原著</button>
+
+        <span class="ai-flow-hint">支持 .txt / .doc / .docx，多个文件按顺序拼接</span>
+
+      </div>
+
+      <div class="ip-file-list" id="ipFileList"></div>
+
+      <textarea class="ai-flow-text ip-novel" id="ipNovelText" placeholder="也可以直接把小说正文粘贴到这里……"></textarea>
+
+    </div>
+
+
+
+    <div class="ip-sec">
+
+      <div class="ip-sec-head"><span>② 改编参数</span></div>
+
+      <div class="ai-flow-chars-row">
+
+        <label>目标集数</label>
+
+        <input type="number" id="ipEpisodes" value="60" min="1" max="200" style="width:78px">
+
+        <label>每集字数</label>
+
+        <input type="number" id="ipEpChars" value="1200" min="200" max="6000" style="width:88px">
+
+        <label class="ip-check"><input type="checkbox" id="ipKeepNames" checked> 保留原著人名与世界观</label>
+
+      </div>
+
+      <div class="ip-tpl-row">
+
+        <span>剧本模板：</span>
+
+        <select class="ai-flow-tpl-sel" id="ipTplSel"><option value="">不使用模板</option></select>
+
+        <span class="ai-flow-tpl-info" id="ipTplInfo">不套模板：按内置剧本格式生成</span>
+
+      </div>
+
+    </div>
+
+
+
+    <div class="ip-sec">
+
+      <div class="ip-sec-head"><span>③ 扒原著：设定 / 人物 / 大纲 / 剧情</span><span class="ip-sec-hint" id="ipDigInfo">未扒取</span></div>
+
+      <div class="ai-flow-chars-row">
+
+        <button class="btn-solid" id="ipGenDig">① 通读原著，扒取改编素材</button>
+
+        <span class="ai-flow-hint">超长小说会分段通读再合并；结果写入作品相关「（IP）原著扒取」</span>
+
+      </div>
+
+      <textarea class="ai-flow-text ip-preview" id="ipDigText" readonly placeholder="扒取结果写进作品相关后，这里显示预览；要改就去改那一章"></textarea>
+
+    </div>
+
+
+
+    <div class="ip-sec">
+
+      <div class="ip-sec-head"><span>④ 剧本设定</span><span class="ip-sec-hint" id="ipSetInfo">未生成</span></div>
+
+      <div class="ai-flow-chars-row">
+
+        <button class="btn-solid" id="ipGenSetting">② 生成剧本设定</button>
+
+        <span class="ai-flow-hint">人物表、世界观、主线结构、每集节奏与钩子规则、审查注意</span>
+
+      </div>
+
+      <textarea class="ai-flow-text ip-preview" id="ipSetText" readonly placeholder="剧本设定写进作品相关「（IP）剧本设定」后显示在这里"></textarea>
+
+    </div>
+
+
+
+    <div class="ip-sec">
+
+      <div class="ip-sec-head"><span>⑤ 分集大纲</span><span class="ip-sec-hint" id="ipOutInfo">未生成</span></div>
+
+      <div class="ai-flow-chars-row">
+
+        <button class="btn-solid" id="ipGenOutline">③ 生成分集大纲</button>
+
+        <span class="ai-flow-hint">每 10 集一组，写进「（IP）分集大纲（x-y）」</span>
+
+      </div>
+
+      <textarea class="ai-flow-text ip-preview" id="ipOutText" readonly placeholder="分集大纲写进作品相关后显示在这里"></textarea>
+
+    </div>
+
+
+
+    <div class="ip-sec">
+
+      <div class="ip-sec-head"><span>⑥ 分集细纲</span><span class="ip-sec-hint" id="ipDetInfo">未生成</span></div>
+
+      <div class="ai-flow-chars-row">
+
+        <button class="btn-solid" id="ipGenDetail">④ 生成分集细纲</button>
+
+        <span class="ai-flow-hint">每 5 集一组，场次 / 冲突 / 反转 / 结尾钩子 / 台词要点</span>
+
+      </div>
+
+      <textarea class="ai-flow-text ip-preview" id="ipDetText" readonly placeholder="分集细纲写进作品相关后显示在这里"></textarea>
+
+    </div>
+
+
+
+    <div class="ip-sec">
+
+      <div class="ip-sec-head"><span>⑦ 分集正文</span></div>
+
+      <div class="ai-flow-chars-row">
+
+        <label>生成集号</label>
+
+        <input type="number" id="ipBodyFrom" value="1" min="1" max="200" style="width:78px">
+
+        <span class="ai-flow-hint">到</span>
+
+        <input type="number" id="ipBodyTo" value="60" min="1" max="200" style="width:78px">
+
+        <span class="ai-flow-hint">集（每集字数取上面的参数，生成中可随时改）</span>
+
+      </div>
+
+      <div class="ai-flow-actions">
+
+        <button class="btn-solid" id="ipGenBody">⑤ 按集生成正文</button>
+
+        <button class="btn-ghost" id="ipStop" style="display:none">停止生成</button>
+
+      </div>
+
+      <div class="ai-flow-info" id="ipBodyInfo">尚未生成</div>
+
+    </div>
+
+
+
+    <div class="ai-flow-status" id="ipStatus"></div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="ipClose">关闭</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<input type="file" id="ipFileInput" multiple accept=".txt,.doc,.docx" hidden>
+
+
+
+<!-- ===== 新建作品弹窗 ===== -->
+
+<div class="modal-mask" id="modalMask">
+
+  <div class="modal">
+
+    <h2>新建作品</h2>
+
+    <div class="form-label">作品类型</div>
+
+    <div class="type-row" id="typeRow">
+
+      <button class="type-opt" data-t="novel"><span class="t-ico">📕</span>长篇小说</button>
+
+      <button class="type-opt" data-t="short"><span class="t-ico">📖</span>短篇小说</button>
+
+      <button class="type-opt" data-t="drama"><span class="t-ico">🎬</span>短剧剧本</button>
+
+    </div>
+
+    <div class="form-label" id="libCatLabel">素材库分类（关联数据库）</div>
+
+    <div id="libCatRow"></div>
+
+    <div class="form-tip" id="libCatTip">AI 写作时会自动参考所关联素材库中的文件。</div>
+
+    <div class="form-label">作品名称</div>
+
+    <input type="text" id="workTitle" placeholder="输入书名 / 剧名" maxlength="40" spellcheck="false" autocomplete="off">
+
+    <div class="modal-error" id="modalError">请输入作品名称</div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="modalCancel">取消</button>
+
+      <button class="btn-solid" id="modalConfirm">创建</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<input type="file" id="fileInput" accept=".txt" hidden>
+
+
+
+<!-- ===== 作品右键菜单 ===== -->
+
+<div class="ctx-menu" id="ctxMenu">
+
+  <button class="ctx-item" id="ctxCover">设置封面</button>
+
+  <button class="ctx-item" id="ctxRename">修改书名</button>
+
+  <button class="ctx-item" id="ctxDesc">编辑简介</button>
+
+  <button class="ctx-item" id="ctxLibCat">素材库分类…</button>
+
+  <div class="ctx-sep"></div>
+
+  <button class="ctx-item danger" id="ctxDelete">删除书籍</button>
+
+</div>
+
+
+
+<!-- ===== 素材库分类选择弹窗 ===== -->
+
+<div class="modal-mask" id="libCatMask">
+
+  <div class="modal">
+
+    <h2>选择素材库分类</h2>
+
+    <div class="modal-body">
+
+      <div class="form-tip">该作品将关联此分类的素材库（长篇小说：新媒体 / 脑洞 / 传统；剧本：国内 / 国外 × 脑洞 / 传统 / 新媒体），AI 写作时自动参考对应分类下的素材文件。</div>
+
+      <div id="libCatPickRow"></div>
+
+      <button class="libcat-none" id="libCatPickNone">不关联（普通模式）</button>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="libCatCancel">取消</button>
+
+      <button class="btn-solid" id="libCatSave">确定</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- ===== 编辑器内右键菜单（卷 / 章节） ===== -->
+
+<div class="ctx-menu" id="edCtxMenu">
+
+  <button class="ctx-item" id="edCtxRename">修改名称</button>
+
+  <div class="ctx-sep" id="edCtxSep"></div>
+
+  <button class="ctx-item danger hidden" id="edCtxDel">删除章节</button>
+
+</div>
+
+<input type="file" id="coverInput" accept="image/*" hidden>
+
+
+
+<!-- ===== 编辑弹窗 ===== -->
+
+<div class="modal-mask" id="editMask">
+
+  <div class="modal">
+
+    <h2 id="editTitle">修改书名</h2>
+
+    <input type="text" id="editInput" maxlength="40" placeholder="输入书名">
+
+    <textarea id="editTextarea" rows="4" placeholder="输入简介" style="display:none"></textarea>
+
+    <div class="modal-error" id="editError">请输入书名</div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="editCancel">取消</button>
+
+      <button class="btn-solid" id="editConfirm">确定</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- ===== 查找替换弹窗 ===== -->
+
+<div class="modal-mask" id="replaceMask">
+
+  <div class="modal rp-modal">
+
+    <h2>查找替换</h2>
+
+    <div class="modal-body">
+
+      <div class="form-row">
+
+        <div class="form-label">查找内容</div>
+
+        <input type="text" id="rpFind" placeholder="要被替换掉的文字">
+
+      </div>
+
+      <div class="form-row">
+
+        <div class="form-label">替换为</div>
+
+        <input type="text" id="rpRep" placeholder="留空＝直接删掉">
+
+      </div>
+
+      <div class="rp-scope">
+
+        <label class="rp-opt"><input type="radio" name="rpScope" value="chapter" checked><span>当前章</span></label>
+
+        <label class="rp-opt"><input type="radio" name="rpScope" value="book"><span>整本书</span></label>
+
+        <label class="rp-opt rp-case"><input type="checkbox" id="rpCase"><span>区分大小写</span></label>
+
+      </div>
+
+      <div class="rp-sum" id="rpSum">输入文字后点「检查命中」，确认无误再替换。</div>
+
+      <div class="rp-list" id="rpList"></div>
+
+    </div>
+
+    <div class="modal-foot">
+
+      <button class="btn-ghost" id="rpClose">关闭</button>
+
+      <button class="btn-ghost" id="rpScan">检查命中</button>
+
+      <button class="btn primary" id="rpDo" disabled>全部替换</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- 查找命中：悬浮定位条 -->
+<div class="rp-bar" id="rpBar">
+  <span id="rpBarPos">第 1 / 1 处</span>
+  <button data-act="prev" title="上一处（Shift+F3）">‹</button>
+  <button data-act="next" title="下一处（F3）">›</button>
+  <button data-act="close" title="关闭（Esc）">✕</button>
+</div>
+
+<!-- ===== 自报字数校对弹窗 ===== -->
+<div class="modal-mask" id="fixMask">
+  <div class="modal rp-modal">
+    <h2>自报字数校对</h2>
+    <div class="modal-body">
+      <div class="rp-sum" id="fixSum">扫描中…</div>
+      <div class="rp-list on" id="fixList"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" id="fixClose">取消</button>
+      <button class="btn primary" id="fixDo" disabled>全部修正</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 设置弹窗 ===== -->
+
+<div class="modal-mask" id="settingsMask">
+
+  <div class="modal modal-wide">
+
+    <h2>设置</h2>
+
+    <div class="settings-scroll">
+
+      <div class="form-label">数据与备份</div>
+
+      <div class="backup-row">
+
+        <button class="btn-ghost" id="backupExportBtn">导出数据包</button>
+
+        <button class="btn-ghost" id="backupImportBtn">从数据包恢复</button>
+
+      </div>
+
+      <div class="form-tip" id="backupTip">数据包包含全部书稿、素材库、封面、字体与偏好设置。换电脑时带上它，新机点「从数据包恢复」，确认后软件会自动重启。</div>
+
+
+
+      <div class="settings-sep"></div>
+
+      <div class="form-label">自报字数校对</div>
+      <div class="form-tip">AI 常写「只答了四个字：我成全你们」这种句子，数字和引号里的字数对不上。这里一次扫出全书这类句子，确认后一次改对（只改数字，别的一字不动）。</div>
+      <div class="backup-row"><button class="btn-ghost" id="scCheckBtn">校对当前书</button></div>
+
+      <div class="form-label">一键排版</div>
+
+      <div class="type-row" id="indentRow">
+
+        <button class="type-opt" data-indent="1"><span class="t-ico">␣</span>首行空两格</button>
+
+        <button class="type-opt" data-indent="0"><span class="t-ico">▯</span>不空格</button>
+
+      </div>
+
+      <div class="type-row" id="gapRow">
+
+        <button class="type-opt" data-gap="1"><span class="t-ico">¶</span>段间空一行</button>
+
+        <button class="type-opt" data-gap="0"><span class="t-ico">▤</span>段间不空行</button>
+
+      </div>
+
+
+
+      <div class="form-tip">排版按钮将按此设置整理当前章节：空两格会在每段开头缩进两字宽；段间空一行会让每段之间隔一行，导出 txt / doc / docx / PDF 时也按这个设置分段。</div>
+
+
+
+      <div class="settings-sep"></div>
+
+      <div class="form-label">AI 写作</div>
+
+      <div class="ai-mode-row" id="aiModeRow">
+        <button class="ai-mode-btn active" id="aiModeLocal" data-mode="local">本地 AI</button>
+        <button class="ai-mode-btn" id="aiModeOnline" data-mode="online">线上模型</button>
+      </div>
+
+      <div class="form-label sub">服务</div>
+
+      <select id="aiProviderSel"></select>
+
+      <div class="form-label sub">接口地址（Base URL）</div>
+
+      <input type="text" id="aiBaseUrl" placeholder="http://127.0.0.1:8000/v1">
+
+      <div class="ai-local-hint" id="aiLocalHint">选中本地服务后，这里会自动检测本机服务是否已启动。</div>
+
+      <button class="btn-ghost ai-apply-btn" id="aiLocalApply" style="display:none">应用该地址</button>
+
+      <div class="form-label sub">模型名称</div>
+
+      <input type="text" id="aiModel" list="aiModelList" placeholder="模型名（本地服务按实际填写，测试连接后可下拉选择）">
+
+      <datalist id="aiModelList"></datalist>
+
+      <div class="ai-model-sel-row" id="aiModelSelRow" style="display:none">
+
+        <span class="form-label sub inline">可用模型</span>
+
+        <select id="aiModelSel"></select>
+
+        <div class="form-tip">选中后自动填入上方「模型名称」，也可手动输入。</div>
+
+      </div>
+
+      <div class="form-label sub" id="aiKeyLabel">API Key（本地服务可留空）</div>
+
+      <input type="password" id="aiKey" placeholder="云端 API 才需要填写">
+
+      <div class="ai-test-row">
+
+        <button class="btn-ghost" id="aiTestBtn">测试连接</button>
+
+        <span class="ai-test-msg" id="aiTestMsg"></span>
+
+      </div>
+
+      <div class="form-tip">本地 AI：WorkBuddy、本地豆包、DeepSeek Harness、Ollama、LM Studio、vLLM 等，先在本机启动服务，地址与模型名按实际填写，一般不需要 API Key。线上模型：选平台后填该平台 API Key，模型名按平台实际填写，点「测试连接」验证。</div>
+
+
+
+      <div class="settings-sep"></div>
+
+      <div class="form-label">快捷键</div>
+
+      <div class="form-tip">支持 WPS 常用快捷键：Ctrl+B 加粗、Ctrl+I 斜体、Ctrl+U 下划线、Ctrl+S 保存、Ctrl+Z/Y 撤销重做、Ctrl+L/E/R/J 对齐等。点下方按钮查看与自定义。</div>
+
+      <button class="btn-ghost" id="shortcutBtn">打开快捷键设置</button>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="aiSaveBtn">保存 AI 设置</button>
+
+      <button class="btn-solid" id="settingsClose">完成</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- ===== 全文搜索弹窗 ===== -->
+
+<div class="modal-mask" id="searchMask">
+
+  <div class="modal modal-search">
+
+    <h2>搜索</h2>
+
+    <div class="search-input">
+
+      <input type="text" id="searchInput" placeholder="输入关键词，搜书稿正文与素材库" autocomplete="off" spellcheck="false">
+
+      <button class="btn-solid" id="searchGo">搜索</button>
+
+    </div>
+
+    <div class="search-body" id="searchBody"></div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="searchClose">关闭</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- ===== 章节历史弹窗 ===== -->
+
+<div class="modal-mask" id="histMask">
+
+  <div class="modal modal-hist">
+
+    <h2>章节历史<span class="ai-flow-type" id="histChName"></span></h2>
+
+    <div class="hist-body">
+
+      <div class="hist-list" id="histList"></div>
+
+      <div class="hist-prev" id="histPrev">选择左侧任一版本查看内容。</div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="histClose">关闭</button>
+
+      <button class="btn-solid" id="histRestore" disabled>恢复到此版本</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- ===== 快捷键设置弹窗 ===== -->
+
+<div class="modal-mask" id="shortcutMask">
+
+  <div class="modal modal-wide">
+
+    <h2>快捷键设置</h2>
+
+    <div class="form-tip" style="margin-bottom:10px">点击某个快捷键条目，再按下新的组合键即可修改（需 Ctrl 或 Alt 组合，不能与其它条目重复）。再点一次条目或按 Esc 取消修改。</div>
+
+    <div class="settings-scroll" id="shortcutList"></div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="shortcutReset">恢复默认</button>
+
+      <button class="btn-solid" id="shortcutClose">关闭</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- ===== 云服务器弹窗 ===== -->
+
+<div class="modal-mask" id="svrMask">
+
+  <div class="modal">
+
+    <h2>云服务器</h2>
+
+    <div class="settings-scroll">
+
+      <div class="form-label sub">公网 IP</div>
+
+      <input type="text" id="svrIp" placeholder="例如 123.45.67.89" spellcheck="false">
+
+      <div class="form-label sub">SSH 端口</div>
+
+      <input type="text" id="svrPort" value="22" spellcheck="false">
+
+      <div class="form-label sub">登录密码</div>
+
+      <input type="password" id="svrPass" placeholder="服务器 root 密码">
+
+      <div class="ai-test-row">
+
+        <button class="btn-ghost" id="svrTestBtn">连接</button>
+
+        <span class="ai-test-msg" id="svrTestMsg"></span>
+
+      </div>
+
+      <div class="ai-test-row">
+
+        <button class="btn-solid" id="svrUploadBtn">立即上传备份</button>
+
+        <label class="sync-auto"><input type="checkbox" id="svrAuto"> 自动同步（每 30 分钟）</label>
+
+      </div>
+
+      <div class="sync-status" id="svrStatus"></div>
+
+      <div class="form-tip">连接后自动把作品、素材库（训练数据）、数据库与设置打包为一个 zip，通过 SSH/SFTP 上传到服务器「炫阅写作备份」目录。服务器需开放 22 端口（SSH）。</div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-solid" id="svrClose">完成</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- ===== 网盘弹窗 ===== -->
+
+<div class="modal-mask" id="netMask">
+
+  <div class="modal modal-wide">
+
+    <h2>网盘同步</h2>
+
+    <div class="settings-scroll">
+
+      <div class="net-block">
+
+        <div class="net-block-title">百度网盘</div>
+
+        <div class="form-label sub">上传方式</div>
+
+        <div class="mode-row">
+
+          <label class="mode-opt"><input type="radio" name="netBaiduMode" id="netBaiduModeDir" value="dir"> 客户端自动备份目录</label>
+
+          <label class="mode-opt"><input type="radio" name="netBaiduMode" id="netBaiduModeDirect" value="direct"> 直接上传网盘（无需配置客户端）</label>
+
+        </div>
+
+        <div id="netBaiduDirArea">
+
+          <div class="form-label sub">账号</div>
+
+          <input type="text" id="netBaiduAccount" placeholder="百度网盘账号" spellcheck="false">
+
+          <div class="form-label sub">密码</div>
+
+          <input type="password" id="netBaiduPass" placeholder="百度网盘密码">
+
+          <div class="form-label sub">客户端程序路径（exe）</div>
+
+          <div class="path-row">
+
+            <input type="text" id="netBaiduExe" placeholder="例如 C:\Program Files (x86)\Baidu\BaiduNetdisk\BaiduNetdisk.exe（留空自动检测）" spellcheck="false">
+
+            <button class="btn-ghost" id="netBaiduExePick">选择</button>
+
+          </div>
+
+          <div class="form-label sub">自动备份目录</div>
+
+          <div class="path-row">
+
+            <input type="text" id="netBaiduPath" placeholder="网盘客户端已开启自动备份的文件夹，如 C:\Users\你的用户名\百度网盘（留空自动检测；不要填客户端安装目录）" spellcheck="false">
+
+            <button class="btn-ghost" id="netBaiduPick">选择</button>
+
+          </div>
+
+        </div>
+
+        <div id="netBaiduDirectArea" style="display:none">
+
+          <div class="ai-test-row">
+
+            <button class="btn-solid" id="netBaiduLogin">登录百度账号</button>
+
+          </div>
+
+          <div class="form-label sub">百度登录凭证</div>
+
+          <div class="path-row">
+
+            <input type="password" id="netBaiduBduss" placeholder="登录后自动填入；也可手动粘贴整段 Cookie（含 BDUSS 和 STOKEN）" spellcheck="false">
+
+            <button class="btn-ghost" id="netBaiduBdTest">验证</button>
+
+          </div>
+
+          <div class="sync-status" id="netBaiduBdTestMsg"></div>
+
+          <div class="bduss-help">推荐：点上方「登录百度账号」，在弹出的百度页面扫码或输入账号密码登录，软件会自动获取凭证并保存，之后自动上传无需任何手动操作。若想手动粘贴：浏览器登录 pan.baidu.com → F12 → 网络 → 筛选 Fetch/XHR → 点任一请求 → 「请求标头」→ 复制整段 Cookie 粘贴到上面（须包含 BDUSS 和 STOKEN）。</div>
+
+        </div>
+
+        <div class="ai-test-row">
+
+          <button class="btn-ghost" id="netBaiduSave">保存设置</button>
+
+          <button class="btn-ghost" id="netBaiduWake">唤醒客户端</button>
+
+          <button class="btn-solid" id="netBaiduUpload">上传</button>
+
+        </div>
+
+        <div class="auto-row">
+
+          <label class="auto-check"><input type="checkbox" id="netBaiduAuto"> 自动上传</label>
+
+          <span class="auto-min">每 <input type="number" id="netBaiduAutoMin" value="20" min="1" max="1440"> 分钟</span>
+
+          <span class="last-upload" id="netBaiduLastUpload"></span>
+
+        </div>
+
+        <div class="sync-status" id="netBaiduStatus"></div>
+
+      </div>
+
+      <div class="net-block">
+
+        <div class="net-block-title">夸克网盘</div>
+
+        <div class="form-label sub">账号</div>
+
+        <input type="text" id="netQuarkAccount" placeholder="夸克网盘账号" spellcheck="false">
+
+        <div class="form-label sub">密码</div>
+
+        <input type="password" id="netQuarkPass" placeholder="夸克网盘密码">
+
+        <div class="form-label sub">客户端程序路径（exe）</div>
+
+        <div class="path-row">
+
+          <input type="text" id="netQuarkExe" placeholder="例如 C:\Program Files\Quark\QuarkDrive\QuarkDrive.exe（留空自动检测）" spellcheck="false">
+
+          <button class="btn-ghost" id="netQuarkExePick">选择</button>
+
+        </div>
+
+        <div class="form-label sub">自动备份目录</div>
+
+        <div class="path-row">
+
+          <input type="text" id="netQuarkPath" placeholder="网盘客户端已开启自动备份的文件夹，如 C:\Users\你的用户名\夸克网盘（留空自动检测；不要填客户端安装目录）" spellcheck="false">
+
+          <button class="btn-ghost" id="netQuarkPick">选择</button>
+
+        </div>
+
+        <div class="ai-test-row">
+
+          <button class="btn-ghost" id="netQuarkSave">保存设置</button>
+
+          <button class="btn-ghost" id="netQuarkWake">唤醒客户端</button>
+
+          <button class="btn-solid" id="netQuarkUpload">上传</button>
+
+        </div>
+
+        <div class="auto-row">
+
+          <label class="auto-check"><input type="checkbox" id="netQuarkAuto"> 自动上传</label>
+
+          <span class="auto-min">每 <input type="number" id="netQuarkAutoMin" value="20" min="1" max="1440"> 分钟</span>
+
+          <span class="last-upload" id="netQuarkLastUpload"></span>
+
+        </div>
+
+        <div class="sync-status" id="netQuarkStatus"></div>
+
+      </div>
+
+      <div class="form-tip">百度网盘支持两种上传方式：①「直接上传网盘」（推荐）：只需在浏览器登录 pan.baidu.com 后复制 BDUSS 凭证填入，软件直接把备份上传到你的百度网盘根目录，不需要安装网盘客户端、也不需要开启客户端自动备份；②「客户端自动备份目录」：把备份写入网盘客户端已开启「自动备份」的文件夹（如 C:\Users\你的用户名\百度网盘），由客户端同步到网盘（不要填成客户端安装目录）。夸克网盘暂只支持客户端目录方式。百度/夸克的账号、密码、路径、凭证各自独立保存；勾选「自动上传」后按设定间隔（默认 20 分钟）自动上传。</div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-solid" id="netClose">完成</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<!-- ===== AI 写作面板（编辑器内） ===== -->
+
+<div class="ai-panel" id="aiPanel">
+
+  <div class="ai-head">
+
+    <span>AI 写作</span>
+
+    <button class="ai-close" id="aiPanelClose" title="关闭">×</button>
+
+  </div>
+
+  <div class="ai-row">
+
+    <span class="ai-lbl">服务</span>
+
+    <select id="aiPanelProvider"></select>
+
+  </div>
+
+  <div class="ai-row">
+
+    <span class="ai-lbl">模型</span>
+
+    <select id="aiPanelModel" disabled></select>
+
+  </div>
+
+  <div class="ai-row">
+
+    <span class="ai-lbl">模式</span>
+
+    <select id="aiMode">
+
+      <option value="continue">续写</option>
+
+      <option value="polish">润色</option>
+
+      <option value="expand">扩写</option>
+
+      <option value="custom">自定义提示</option>
+
+    </select>
+
+  </div>
+
+  <div class="ai-row ai-note">已自动通读整本书：学习全书风格、格式与写法；长书自动压缩为「风格样本 + 近期正文」，避免超出模型上下文。</div>
+
+  <div class="ai-row ai-note" id="aiStyleInfo">素材库：未关联分类 / 未学习</div>
+
+  <div class="ai-row ai-archive-row">
+
+    <span class="ai-lbl">全书档案</span>
+
+    <span class="ai-archive-info" id="aiArchiveInfo">未生成</span>
+
+    <button class="btn-ghost ai-archive-btn" id="aiBuildProfile">生成全书档案</button>
+
+  </div>
+
+  <div class="ai-row" id="aiCustomWrap">
+
+    <span class="ai-lbl">提示</span>
+
+    <textarea id="aiCustomPrompt" placeholder="输入你的写作要求…（选中正文时优先作用于选中文字）" rows="3"></textarea>
+
+  </div>
+
+  <button class="btn-solid ai-go" id="aiGenerate">开始生成</button>
+
+  <div class="ai-out-wrap">
+
+    <textarea id="aiResult" readonly placeholder="AI 生成结果…"></textarea>
+
+  </div>
+
+  <div class="ai-actions">
+
+    <button class="btn-ghost" id="aiInsert">插入正文末尾</button>
+
+    <button class="btn-ghost" id="aiRegen">重新生成</button>
+
+  </div>
+
+  <div class="ai-status" id="aiStatus"></div>
+
+</div>
+
+
+
+<div class="modal-mask" id="libImportMask">
+
+  <div class="modal" style="width:380px">
+
+    <h2>导入素材文件</h2>
+
+    <div class="modal-body">
+
+      <div class="form-label sub">导入到哪个库</div>
+
+      <select id="libImportLib"></select>
+
+      <div class="form-label sub" id="libImportCatLabel" style="display:none">分类</div>
+
+      <select id="libImportCat" style="display:none"></select>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="libImportCancel">取消</button>
+
+      <button class="btn-solid" id="libImportGo">选择文件…</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div class="modal-mask" id="libPathMask">
+
+  <div class="modal" style="width:520px">
+
+    <h2>更改素材库路径</h2>
+
+    <div class="modal-body">
+
+      <div class="form-label sub">当前路径</div>
+
+      <div class="lib-path" id="libPathNow"></div>
+
+      <div class="form-label sub">新路径（可手动输入，或点「浏览」选择文件夹）</div>
+
+      <div class="lib-path-input">
+
+        <input type="text" id="libPathNew" spellcheck="false" placeholder="例如 D:\写作素材库">
+
+        <button class="btn" id="libPathBrowse">浏览…</button>
+
+      </div>
+
+      <label class="lib-migrate">
+
+        <input type="checkbox" id="libPathMigrate" checked> 把现有素材复制到新路径（原文件保留）
+
+      </label>
+
+      <div class="form-tip">更改后素材库将使用新位置；长篇小说（新媒体 / 脑洞 / 传统）、短篇小说、剧本（国内 / 国外 × 脑洞 / 传统 / 新媒体）等目录会自动建好。勾选「复制现有素材」时，学习档案（素材库根目录下的 .style）也会一并复制过去。</div>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-ghost" id="libPathCancel">取消</button>
+
+      <button class="btn-solid" id="libPathSave">确定更改</button>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<div class="toast" id="toast"></div>
+
+
+
+<script src="assets/echarts.min.js"></script>
+
+<script src="assets/app.js"></script>
+
+
+
+
+
+</body>
+
+</html>
+
