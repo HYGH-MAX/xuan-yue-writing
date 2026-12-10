@@ -4696,6 +4696,21 @@ function aiFlowShortSections(t, want){
 }
 
 /* v0.6.34：把整篇正文按「目标节数」重排——模型自己分节乱、节数不对时，一律按字数均分重排 */
+/* v0.6.35：取上文最后几句原文当「衔接锚点」，续写必须从这句往下接 */
+function aiFlowTailAnchor(t, n){
+  var s = String(t || "").replace(/\r\n/g, "\n").trim();
+  if(!s) return "";
+  var sents = s.match(/[^。！？!?…\n]*[。！？!?…]+[”』"』」]?|[^。！？!?…\n]+$/g) || [];
+  sents = sents.map(function(x){ return x.trim(); }).filter(Boolean);
+  if(!sents.length) return s.slice(-240);
+  var take = Math.max(1, n || 3);
+  var out = sents.slice(-take).join("");
+  while(out.length > 320 && sents.length > 2){
+    sents = sents.slice(1);
+    out = sents.slice(-take).join("");
+  }
+  return out.length > 320 ? out.slice(-320) : out;
+}
 function aiFlowShortChopLong(p, max){
   var out = [], rest = String(p || "");
   var guard = 0;
@@ -4749,15 +4764,51 @@ function aiFlowForceSections(t, want){
   var totalLen = lens.reduce(function(a, b){ return a + b; }, 0);
   if(totalLen <= 0) return s;
   var per = totalLen / want;
-  var secs = [], cur = [], curLen = 0, secLeft = want;
-  for(var i = 0; i < units.length; i++){
-    cur.push(units[i]); curLen += lens[i];
-    var restUnits = units.length - i - 1;
-    if(secLeft > 1 && curLen >= per * 0.85 && restUnits >= secLeft - 1){
-      secs.push(cur.join("\n\n")); cur = []; curLen = 0; secLeft--;
+  /* v0.6.35：切点优先落在场景转换处（换时间/换地点/换人），其次才是字数最接近的位置，
+     避免把一节切在一段对话正中间 */
+  var cum = [0];
+  for(var q = 0; q < units.length; q++) cum.push(cum[q] + lens[q]);
+  var sceneRe = /^(第[二三四五六七八九十0-9]{1,2}天|次日|翌日|第二天|当天夜里|入夜|深夜|天亮|天光|清晨|傍晚|午后|黄昏|半个?时辰后|三日后|数日后|一个月后|与此同时|另一边|另一头|镜头一切|转场|回到|再说)/;
+  var cutPenalty = function(j){
+    var next = String(units[j] || "").replace(/^\s+/, "");
+    var prev = String(units[j - 1] || "");
+    var p = 0;
+    if(/^[「“"『]/.test(next) && /[」”"』]/.test(prev)) p += 0.5;   /* 对话正在连着，别在这切 */
+    else if(/^[「“"『]/.test(next)) p += 0.15;
+    if(countText(stripTags(next)) < 60) p += 0.25;
+    if(countText(stripTags(prev)) < 60) p += 0.25;
+    if(sceneRe.test(next)) p -= 0.6;
+    return p;
+  };
+  var cuts = [0], lastJ = 0;
+  for(var s2 = 1; s2 < want; s2++){
+    var ideal = totalLen * s2 / want;
+    var band = Math.max(per * 0.3, 150);
+    var bestJ = -1, bestScore = 1e9;
+    for(var j = lastJ + 1; j < units.length; j++){
+      if(units.length - j < want - s2) break;
+      var pos = cum[j];
+      if(pos < ideal - band) continue;
+      if(pos > ideal + band) break;
+      var sc = Math.abs(pos - ideal) / per + cutPenalty(j);
+      if(sc < bestScore){ bestScore = sc; bestJ = j; }
     }
+    if(bestJ < 0){
+      /* 带内没有候选，退回「字数刚够」的那一段 */
+      for(var j2 = lastJ + 1; j2 < units.length; j2++){
+        if(units.length - j2 < want - s2) break;
+        if(cum[j2] >= ideal){ bestJ = j2; break; }
+      }
+    }
+    if(bestJ < 0 || bestJ <= lastJ) break;
+    cuts.push(bestJ);
+    lastJ = bestJ;
   }
-  if(cur.length) secs.push(cur.join("\n\n"));
+  var secs = [];
+  for(var c = 0; c < cuts.length; c++){
+    var fromU = cuts[c], toU = (c + 1 < cuts.length) ? cuts[c + 1] : units.length;
+    if(toU > fromU) secs.push(units.slice(fromU, toU).join("\n\n"));
+  }
   var guard = 0;
   while(secs.length < want && guard++ < 120){
     var idxMax = 0;
@@ -4880,6 +4931,7 @@ async function aiFlowGenBody(){
         shortSys += "细纲现在有 " + chs.length + " 条，与 " + __wantSec + " 节不一致时一律以 " + __wantSec + " 节为准：相邻细纲合并进同一节，或一条细纲拆成两节，不要按细纲条数决定节数。";
       }
       shortSys += "每一节约等于一个小场景，节与节之间要有推进感；整篇不许中断、不许停在半截。";
+      shortSys += "整篇保持同一叙述人称与口吻，段落长度统一；每一段只推进当前场景，不要在一段里跳时间、跳地点、换人。";
       /* 按「还差多少字」循环补写：模型每段实际写不足目标时继续要，直到凑够正文字数 */
       while(written < total - 80 && round < maxRound && !aiFlowStop){
         round++;
@@ -4896,7 +4948,12 @@ async function aiFlowGenBody(){
           var tailNote = (need <= ask + 200)
             ? "**这是最后一次续写：必须把故事收尾，写出明确结局——主线人物的目标要有结果、核心矛盾要有答案，结尾落在结局上；不许用悬念、「未完待续」或戛然而止结束。**"
             : "**继续推进剧情，不要提前收尾。**";
-          usr = base + "\n\n【已写正文（结尾部分）】\n" + hist + "\n\n请接着往下写正文（本次约 " + ask + " 字，与前文自然衔接）。" + tailNote + "正文目标 " + total + " 字，现在已经写了约 " + written + " 字，还差约 " + need + " 字，这次至少要写 " + ask + " 字，不要提前结束。**只输出正文续写部分**，不要重复导语、不要再输出【导语】【正文】这类标记；**续写里不要写任何节号、不要重新从 1 开始编号**，直接接着上一段往下写。";
+          var anchor = aiFlowTailAnchor(hist, 3);
+          usr = base + "\n\n【已写正文（结尾部分，用于接续）】\n" + hist
+            + (anchor ? ("\n\n【衔接锚点·必须从这里往下接】\n" + anchor) : "")
+            + "\n\n【续写要求】接着上面的正文往下写，本次约 " + ask + " 字。"
+            + "**衔接硬规矩**：① 第一句必须紧接锚点最后一句的动作或台词往下走，不许重新开场、不许重新介绍人物、不许换镜头；② 人称、时态、语气、段落长短与上文保持一致；③ 不许重述已经发生的事，不许把上一段结尾换个说法再写一遍；④ 确实要换场景，先用一两句过渡（时间 / 地点 / 人物动作）交代清楚，不许硬切。" + tailNote
+            + "正文目标 " + total + " 字，现在已经写了约 " + written + " 字，还差约 " + need + " 字，这次至少要写 " + ask + " 字，不要提前结束。**只输出正文续写部分**，不要重复导语、不要再输出【导语】【正文】这类标记；**续写里不要写任何节号、不要重新从 1 开始编号**。";
         }
         var r = await aiChatOnce(cfg, shortSys, usr, maxTok);
         if((!r || !r.ok) && aiFlowIsTimeoutErr(r && r.error) && ask > 400){
