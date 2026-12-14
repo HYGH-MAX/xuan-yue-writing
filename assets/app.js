@@ -4793,6 +4793,7 @@ function aiFlowForceSections(t, want){
   if(!body) return s;
   var paras = body.split(/\n\s*\n/).map(function(x){ return x.trim(); }).filter(Boolean);
   if(!paras.length) return s;
+  /* 长段落先按句末标点切开，保证节数能凑够 */
   var units = [];
   paras.forEach(function(p){
     var len = countText(stripTags(p));
@@ -4852,6 +4853,7 @@ function aiFlowForceSections(t, want){
     var fromU = cuts[c], toU = (c + 1 < cuts.length) ? cuts[c + 1] : units.length;
     if(toU > fromU) secs.push(units.slice(fromU, toU).join("\n\n"));
   }
+  /* 节数不够就拆最长的一节，多了就合并末尾两节 */
   var guard = 0;
   while(secs.length < want && guard++ < 120){
     var idxMax = 0;
@@ -5214,6 +5216,8 @@ var IP_NOVEL_TEXT = "";
 var IP_FILE_NAMES = [];
 var ipBusy = false;
 var ipStopFlag = false;
+/* v0.6.37：IP 弹窗可以转到后台跑（右下角小卡片），五步都能停 */
+var ipBgDetached = false, ipBgTimer = null, ipBgDoneTimer = null, ipBgBookTitle = "", ipLastStatus = "", ipBodyLive = false;
 var IP_CHUNK_CHARS = 4000;
 var IP_MAX_CHUNKS = 60;
 
@@ -5233,6 +5237,7 @@ function ipPlan(){
   return p;
 }
 function ipStatus(t, err){
+  ipLastStatus = t || "";
   var el = document.getElementById("ipStatus");
   if(!el) return;
   el.textContent = t || "";
@@ -5241,6 +5246,8 @@ function ipStatus(t, err){
 function ipBodyInfo(t){
   var el = document.getElementById("ipBodyInfo");
   if(el) el.textContent = t || "";
+  /* 正文是逐集跑的，进度只走这里：后台卡片要能看到“正在写第几集” */
+  if(ipBusy && t){ ipBodyLive = true; ipBgSetMsg(t); }
 }
 function ipSyncParams(){
   var p = ipPlan();
@@ -5381,6 +5388,99 @@ function ipRenderFiles(){
     box.appendChild(sp);
   });
 }
+/* ===== IP 弹窗后台化（v0.6.37）=====
+   以前只有第⑤步有「停止生成」，①~④ 跑起来既停不了、点关闭还被挡住；
+   现在五步都能停，点关闭不是拦截，而是把弹窗收掉、任务转到右下角小卡片继续跑。 */
+function ipBgCardEl(){
+  var el = document.getElementById("ipBusyCard");
+  if(el) return el;
+  el = document.createElement("div");
+  el.id = "ipBusyCard";
+  el.className = "ai-busy-card";
+  el.style.display = "none";
+  el.innerHTML = '<div class="abc-head"><span class="abc-dot"></span><span id="ipBgTitle">IP 改编中</span></div>' +
+    '<div class="abc-msg" id="ipBgMsg">正在准备…</div>' +
+    '<div class="abc-row"><button class="primary" id="ipBgExpand">看进度</button><button id="ipBgStop">停止</button></div>';
+  document.body.appendChild(el);
+  el.querySelector("#ipBgExpand").addEventListener("click", function(){
+    try{ ipOpen(); }catch(e0){}
+    if(!ipBusy){ el.style.display = "none"; }
+  });
+  el.querySelector("#ipBgStop").addEventListener("click", function(){
+    ipStopFlag = true;
+    ipStatus("正在停止…（当前这一段写完后停下，已写内容保留）");
+    var sb = document.getElementById("ipBgStop");
+    if(sb) sb.style.display = "none";
+  });
+  return el;
+}
+function ipBgTitleText(t){
+  var el = document.getElementById("ipBgTitle");
+  if(el) el.textContent = t || "IP 改编中";
+}
+function ipBgSetMsg(t){
+  var el = document.getElementById("ipBgMsg");
+  if(el && t) el.textContent = t;
+}
+function ipBgShow(){
+  var el = ipBgCardEl();
+  ipBgTitleText("《" + (ipBgBookTitle || "") + "》IP 改编中");
+  ipBgSetMsg(ipLastStatus || "正在准备…");
+  var sb = document.getElementById("ipBgStop");
+  if(sb) sb.style.display = ipStopFlag ? "none" : "";
+  if(ipBgDoneTimer){ clearTimeout(ipBgDoneTimer); ipBgDoneTimer = null; }
+  el.style.display = "block";
+  if(ipBgTimer) clearInterval(ipBgTimer);
+  ipBgTimer = setInterval(function(){
+    if(!ipBusy) return;
+    var bi = document.getElementById("ipBodyInfo");
+    var bt = (ipBodyLive && bi && bi.textContent) ? bi.textContent : "";
+    ipBgSetMsg(bt || ipLastStatus || "正在准备…");
+  }, 700);
+}
+function ipBgHideCard(){
+  if(ipBgTimer){ clearInterval(ipBgTimer); ipBgTimer = null; }
+  var el = document.getElementById("ipBusyCard");
+  if(el) el.style.display = "none";
+}
+/* 一步生成开跑：锁按钮、亮出「停止生成」，如果弹窗已经被收掉就把卡片接着亮着 */
+function ipBusyBegin(btnId, stepName){
+  ipBusy = true;
+  ipStopFlag = false;
+  var w = getEdWork();
+  ipBgBookTitle = (w && w.title) || "";
+  var btn = document.getElementById(btnId);
+  if(btn) btn.disabled = true;
+  var sb = document.getElementById("ipStop");
+  if(sb) sb.style.display = "";
+  ipLastStatus = (stepName || "正在生成") + "…";
+  ipBodyLive = false;
+  var bs = document.getElementById("ipBgStop");
+  if(bs) bs.style.display = "";
+  if(ipBgDetached) ipBgShow();
+}
+/* 一步生成收尾：无论成功、失败还是被停都走这里 */
+function ipBusyEnd(btnId){
+  var stopped = ipStopFlag;
+  ipBusy = false;
+  ipStopFlag = false;
+  var btn = document.getElementById(btnId);
+  if(btn) btn.disabled = false;
+  var sb = document.getElementById("ipStop");
+  if(sb) sb.style.display = "none";
+  if(ipBgTimer){ clearInterval(ipBgTimer); ipBgTimer = null; }
+  if(!ipBgDetached){ ipBgHideCard(); return; }
+  var el = ipBgCardEl();
+  ipBgTitleText("《" + (ipBgBookTitle || "") + "》IP 改编" + (stopped ? "已停止" : "完成"));
+  ipBgSetMsg(ipLastStatus || (stopped ? "已停止，已写的内容都保留在作品相关 / 正文卷里。" : "全部完成，点「看进度」可以展开查看。"));
+  var bs = document.getElementById("ipBgStop");
+  if(bs) bs.style.display = "none";
+  el.style.display = "block";
+  ipBgDetached = false;
+  toast("《" + (ipBgBookTitle || "") + "》IP 改编" + (stopped ? "已停止" : "完成") + "，点右下角「看进度」查看");
+  if(ipBgDoneTimer) clearTimeout(ipBgDoneTimer);
+  ipBgDoneTimer = setTimeout(function(){ el.style.display = "none"; }, 12000);
+}
 function ipOpen(){
   var w = getEdWork();
   if(!w){ toast("请先打开一本剧本"); return; }
@@ -5395,13 +5495,23 @@ function ipOpen(){
   ipSyncNovelInfo();
   ipRefreshPreviews();
   if(!TPL_LOADED) renderTemplates(); else tplRefreshSelectors();
+  if(!ipBusy) ipBgDetached = false;
+  ipBgHideCard();
   document.getElementById("ipMask").classList.add("show");
-  ipStatus("先上传原著（或粘贴正文），再按 ①→⑤ 依次点按钮；每一步结果都会写进作品相关，可随时手改");
+  ipStatus(ipLastStatus || "先上传原著（或粘贴正文），再按 ①→⑤ 依次点按钮；每一步结果都会写进作品相关，可随时手改");
 }
 function ipClose(){
-  if(ipBusy){ ipStatus("正在生成中：先点「停止生成」再关闭", true); return; }
   ipSavePlan();
-  document.getElementById("ipMask").classList.remove("show");
+  if(ipBusy){
+    var el = document.getElementById("ipMask");
+    if(el) el.classList.remove("show");
+    ipBgDetached = true;
+    ipBgShow();
+    toast("已转到后台继续生成：完了右下角会提示，点「看进度」可以展开");
+    return;
+  }
+  var el2 = document.getElementById("ipMask");
+  if(el2) el2.classList.remove("show");
 }
 function ipReadFile(file){
   return new Promise(function(resolve){
@@ -5462,10 +5572,7 @@ async function ipGenDig(){
   var chunks = ipChunks(novel, IP_CHUNK_CHARS);
   var use = chunks.slice(0, IP_MAX_CHUNKS);
   var cut = chunks.length > use.length;
-  ipBusy = true;
-  ipStopFlag = false;
-  var btn = document.getElementById("ipGenDig");
-  if(btn) btn.disabled = true;
+  ipBusyBegin("ipGenDig", "通读原著、扒取改编素材");
   try {
     var notes = [];
     for(var i = 0; i < use.length; i++){
@@ -5475,6 +5582,7 @@ async function ipGenDig(){
       var usr1 = "小说《" + w.title + "》正文第 " + (i + 1) + "/" + use.length + " 段：\n\n" + use[i] + "\n\n请提炼：\n1）出场人物（姓名 / 身份 / 与主角关系 / 本段表现出的性格）\n2）关键事件（谁—做了什么—结果）\n3）冲突、反转、悬念\n4）重要设定、地点、时间、道具\n5）可直接用作对白的金句（不超过 15 字，可省略）\n用要点列出，宁可少而准。";
       var r = await aiChatOnce(cfg, sys1, usr1, aiFlowOutTokens(usr1));
       if(!r || !r.ok) throw new Error((r && r.error) || "通读失败");
+      if(ipStopFlag) break;
       notes.push("【第 " + (i + 1) + " 段】\n" + String(r.text || "").trim());
     }
     if(ipStopFlag){
@@ -5488,6 +5596,7 @@ async function ipGenDig(){
     var usr2 = "以下是从小说《" + w.title + "》全文分 " + use.length + " 段提炼的要点（按原文顺序）：\n\n" + merged + "\n\n请整理成《原著改编底稿》，严格按以下小节输出，每节都要有实际内容：\n一、一句话故事\n二、故事梗概（600~1000 字，按时间顺序，交代结局）\n三、主要人物小传（姓名 / 年龄 / 身份 / 性格 / 想要什么 / 软肋 / 人物关系 / 记忆点）\n四、次要人物（按功能分组：反派帮手、工具人、情感线）\n五、世界观与关键设定（时代、地点、规则、道具、特殊设定）\n六、主线（按阶段拆分，每阶段一句话）\n七、支线与副线\n八、关键情节点清单（按故事顺序编号，30~50 条，每条一句话）\n九、反转与爽点清单（标注大致在第几阶段爆发）\n十、改编提示（哪些情节压缩或删并、哪些必须保留、前 3 集怎么开局最抓人）";
     var r2 = await aiChatOnce(cfg, sys2, usr2, 16384);
     if(!r2 || !r2.ok) throw new Error((r2 && r2.error) || "合并失败");
+    if(ipStopFlag){ ipStatus("已停止：还没写入扒取结果，可以稍后重跑第①步", true); return; }
     var dig = String(r2.text || "").trim();
     if(!dig){ ipStatus("模型没有返回扒取结果，请重试", true); return; }
     var nm = aiFlowWriteNewChapter(w, "原著扒取", dig, "（IP）原著扒取");
@@ -5498,8 +5607,7 @@ async function ipGenDig(){
   } catch(e){
     ipStatus("扒取失败：" + e.message, true);
   } finally {
-    ipBusy = false;
-    if(btn) btn.disabled = false;
+    ipBusyEnd("ipGenDig");
   }
 }
 /* ===== 原著 / 参考稿 1:1 对照：分章切片、按集映射 ===== */
@@ -5642,9 +5750,7 @@ async function ipGenSetting(){
   var g = ipCollect(w);
   if(!g.dig){ ipStatus("还没扒原著：先点「① 通读原著，扒取改编素材」", true); return; }
   var p = ipPlan();
-  ipBusy = true;
-  var btn = document.getElementById("ipGenSetting");
-  if(btn) btn.disabled = true;
+  ipBusyBegin("ipGenSetting", "生成剧本设定");
   try {
     ipStatus("生成剧本设定…");
     var usr = "【原著改编底稿】\n" + ipClip(g.dig, 14000)
@@ -5654,6 +5760,7 @@ async function ipGenSetting(){
       + "\n\n请输出剧本《" + w.title + "》的设定，严格按小节：\n一、剧名与一句话卖点（可用原著名，或原著名加副标题）\n二、人物表（每个角色：姓名 / 年龄 / 身份 / 性格 / 欲望 / 软肋 / 人物关系 / 外形与服装记忆点）\n三、世界观与规则（时代、地点、阶层关系、行业规则）\n四、主线结构（起—承—转—合，标注大致集数区间）\n五、每集节奏规则（开场 3 秒钩子怎么写、每集结尾钩子类型）\n六、审查与拍摄注意（危险、违法、血腥、成本过高的场面给出替代写法）\n七、台词风格与禁忌（口吻、称呼、不能出现的表达）";
     var r = await aiChatOnce(cfg, "你是资深短剧编剧和剧本策划。只输出设定正文，不要多余说明。", usr, aiFlowOutTokens(usr));
     if(!r || !r.ok) throw new Error((r && r.error) || "请求失败");
+    if(ipStopFlag){ ipStatus("已停止：模型已经返回，但没有写入设定", true); return; }
     var txt = String(r.text || "").trim();
     if(!txt){ ipStatus("模型没有返回内容，请重试", true); return; }
     var nm = aiFlowWriteNewChapter(w, "剧本设定", txt, "（IP）剧本设定");
@@ -5664,8 +5771,7 @@ async function ipGenSetting(){
   } catch(e){
     ipStatus("生成剧本设定失败：" + e.message, true);
   } finally {
-    ipBusy = false;
-    if(btn) btn.disabled = false;
+    ipBusyEnd("ipGenSetting");
   }
 }
 /* ③ 分集大纲：每 10 集一组 */
@@ -5679,10 +5785,7 @@ async function ipGenOutline(){
   if(!g.dig){ ipStatus("还没扒原著：先点「① 通读原著，扒取改编素材」", true); return; }
   var p = ipPlan();
   var total = p.episodes;
-  ipBusy = true;
-  ipStopFlag = false;
-  var btn = document.getElementById("ipGenOutline");
-  if(btn) btn.disabled = true;
+  ipBusyBegin("ipGenOutline", "排分集大纲");
   var made = 0;
   try {
     for(var from = 1; from <= total; from += 10){
@@ -5725,8 +5828,7 @@ async function ipGenOutline(){
   } catch(e){
     ipStatus("生成分集大纲失败：" + e.message + "（已完成 " + made + " 组保留）", true);
   } finally {
-    ipBusy = false;
-    if(btn) btn.disabled = false;
+    ipBusyEnd("ipGenOutline");
   }
 }
 /* ④ 分集细纲：每 5 集一组 */
@@ -5740,10 +5842,7 @@ async function ipGenDetail(){
   if(!g.outline){ ipStatus("还没分集大纲：先点「③ 生成分集大纲」", true); return; }
   var p = ipPlan();
   var total = p.episodes;
-  ipBusy = true;
-  ipStopFlag = false;
-  var btn = document.getElementById("ipGenDetail");
-  if(btn) btn.disabled = true;
+  ipBusyBegin("ipGenDetail", "写分集细纲");
   var made = 0;
   try {
     for(var from = 1; from <= total; from += 5){
@@ -5778,8 +5877,7 @@ async function ipGenDetail(){
   } catch(e){
     ipStatus("生成分集细纲失败：" + e.message + "（已完成 " + made + " 组保留）", true);
   } finally {
-    ipBusy = false;
-    if(btn) btn.disabled = false;
+    ipBusyEnd("ipGenDetail");
   }
 }
 /* 剧本正文格式归一化：场号重排、∆ 动作行、人物行 */
@@ -5965,12 +6063,7 @@ async function ipGenBody(){
     w.vols.push(targetVol);
   }
   if(!Array.isArray(targetVol.chapters)) targetVol.chapters = [];
-  ipBusy = true;
-  ipStopFlag = false;
-  var btn = document.getElementById("ipGenBody");
-  var stopBtn = document.getElementById("ipStop");
-  if(btn) btn.disabled = true;
-  if(stopBtn) stopBtn.style.display = "";
+  ipBusyBegin("ipGenBody", "按集生成正文");
   /* 编辑器自动建的空章「第一集」直接拿来当第 1 集，避免多出一个空章 */
   if(Array.isArray(targetVol.chapters)){
     var cnMap = { "一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9,"十":10 };
@@ -6058,16 +6151,19 @@ async function ipGenBody(){
           else { txt = ""; lastErr = "写成小说不像剧本（场次 " + stC.scenes + " 场、∆ 动作 " + stC.acts + " 行、台词 " + stC.dlg + " 行）"; }
         }
         if(txt) break;
+        if(ipStopFlag) break;
         tries++;
         if(tries < 3){
           ipBodyInfo("第 " + ep + " 集没有返回可用内容（" + (lastErr || "空文本") + "），重试第 " + tries + " 次…");
           await new Promise(function(res){ setTimeout(res, 800); });
         }
       }
+      if(!txt && ipStopFlag) break;
       if(!txt){
         failList.push(ep);
         throw new Error("第 " + ep + " 集连续 3 次没有返回可用内容（" + (lastErr || "空文本") + "），已停止，避免出现空集；可检查 AI 服务或换个模型后重跑");
       }
+      if(ipStopFlag) break;
       if(exist){
         if(existLen > 0) exist.content = String(exist.content || "").replace(/\s+$/, "") + "\n\n" + txt;
         else exist.content = txt;
@@ -6085,9 +6181,7 @@ async function ipGenBody(){
   } catch(e){
     ipStatus("正文生成中断：" + e.message + "（已生成的集保留，可改集号区间后继续）", true);
   } finally {
-    ipBusy = false;
-    if(btn) btn.disabled = false;
-    if(stopBtn) stopBtn.style.display = "none";
+    ipBusyEnd("ipGenBody");
   }
 }
 /* 弹窗事件绑定 */
@@ -6162,7 +6256,13 @@ document.getElementById("ipGenSetting").addEventListener("click", ipGenSetting);
 document.getElementById("ipGenOutline").addEventListener("click", ipGenOutline);
 document.getElementById("ipGenDetail").addEventListener("click", ipGenDetail);
 document.getElementById("ipGenBody").addEventListener("click", ipGenBody);
-document.getElementById("ipStop").addEventListener("click", function(){ ipStopFlag = true; ipStatus("正在停止…"); });
+document.getElementById("ipStop").addEventListener("click", function(){
+  ipStopFlag = true;
+  ipStatus("正在停止…（当前这一段写完后停下，已写内容保留）");
+  var bs = document.getElementById("ipBgStop");
+  if(bs) bs.style.display = "none";
+});
+document.getElementById("ipMask").addEventListener("click", function(e){ if(e.target === this) ipClose(); });
 ["ipEpisodes", "ipEpChars", "ipBodyFrom", "ipBodyTo"].forEach(function(id){
   var el = document.getElementById(id);
   if(el) el.addEventListener("change", function(){ ipSavePlan(); });
