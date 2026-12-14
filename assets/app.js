@@ -599,11 +599,13 @@ function bookFullText(w){
   if(w.desc) lines.push("简介：" + htmlToText(w.desc, !!(works.settings && works.settings.paraGap)));
   lines.push("");
   var any = false;
+  /* 只有多卷书才插卷名；单卷书（默认「第一卷」）不出现卷名 */
+  var __multiVol = w.vols.filter(function(v){ return Array.isArray(v.chapters) && v.chapters.length; }).length > 1;
   w.vols.forEach(function(v){
     var chs = Array.isArray(v.chapters) ? v.chapters : [];
     if(!chs.length) return;
     any = true;
-    lines.push(v.title || "卷");
+    if(__multiVol) lines.push(v.title || "卷");
     chs.forEach(function(c){
       lines.push((c.title || "未命名" + UZD()) + "\n" + htmlToText(c.content || "", !!(works.settings && works.settings.paraGap)));
       lines.push("");
@@ -6871,7 +6873,7 @@ function exportNotify(r, okMsg){
 document.getElementById("edExportChapter").addEventListener("click", async function(){
   var w = getEdWork(), c = getEdChapter(), v = getEdVol();
   if(!w || !c){ toast("当前没有可导出的" + UZD()); return; }
-  var text = "《" + w.title + "》\n" + (v ? v.title : "") + "\n" + (c.title || "未命名" + UZD()) + "\n\n" + htmlToText(document.getElementById("edContent").innerHTML, !!(works.settings && works.settings.paraGap));
+  var text = "《" + w.title + "》\n" + (c.title || "未命名" + UZD()) + "\n\n" + htmlToText(document.getElementById("edContent").innerHTML, !!(works.settings && works.settings.paraGap));
   var r = await window.xywx.exportText("《" + w.title + "》-" + (c.title || "未命名" + UZD()), text);
   exportNotify(r, UZD() + "已导出");
 });
@@ -6882,11 +6884,13 @@ document.getElementById("edExportBook").addEventListener("click", async function
   if(w.desc) lines.push("简介：" + htmlToText(w.desc, !!(works.settings && works.settings.paraGap)));
   lines.push("");
   var any = false;
+  /* 只有多卷书才插卷名；单卷书（默认「第一卷」）不出现卷名 */
+  var __multiVol = w.vols.filter(function(v){ return Array.isArray(v.chapters) && v.chapters.length; }).length > 1;
   w.vols.forEach(function(v){
     var chs = Array.isArray(v.chapters) ? v.chapters : [];
     if(!chs.length) return;
     any = true;
-    lines.push(v.title || "卷");
+    if(__multiVol) lines.push(v.title || "卷");
     chs.forEach(function(c){
       lines.push((c.title || "未命名" + UZD()) + "\n" + htmlToText(c.content || "", !!(works.settings && works.settings.paraGap)));
       lines.push("");

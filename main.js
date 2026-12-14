@@ -1960,16 +1960,36 @@ function buildDocx(title, chapters){
 }
 
 /* ================= 通用导出：TXT / DOC / DOCX / PDF（可合并、可逐章） ================= */
+/* 卷名只在「多卷合集」里当一次分隔标题出现；单卷（尤其默认的「第一卷」）不再每章重复 */
 function exChapterHead(it){
-  var vol = String((it && it.vol) || '').trim();
-  var ttl = String((it && it.title) || '').trim();
-  return (vol ? '【' + vol + '】' + '\n' : '') + ttl;
+  return String((it && it.title) || '').trim();
+}
+function exVolOf(it){ return String((it && it.vol) || '').trim(); }
+function exMultiVol(items){
+  var seen = [];
+  (items || []).forEach(function(it){
+    var v = exVolOf(it);
+    if(v && seen.indexOf(v) < 0) seen.push(v);
+  });
+  return seen.length > 1;
+}
+function exVolGroups(items){
+  var multi = exMultiVol(items), groups = [], last = null, cur = null;
+  (items || []).forEach(function(it){
+    var v = multi ? exVolOf(it) : '';
+    if(!cur || v !== last){ cur = { vol: v, items: [] }; groups.push(cur); last = v; }
+    cur.items.push(it);
+  });
+  return groups;
 }
 function exPlain(title, items){
   var out = [];
   if(title) out.push('《' + title + '》');
-  items.forEach(function(it){
-    out.push(exChapterHead(it) + '\n\n' + String((it && it.body) || '').replace(/\r\n/g, '\n').trim());
+  exVolGroups(items).forEach(function(g){
+    if(g.vol) out.push('【' + g.vol + '】');
+    g.items.forEach(function(it){
+      out.push(exChapterHead(it) + '\n\n' + String((it && it.body) || '').replace(/\r\n/g, '\n').trim());
+    });
   });
   return out.join('\n\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
@@ -1979,7 +1999,9 @@ function exHtmlEsc(v){
 function exDocHtml(title, items){
   var body = [];
   if(String(title || '').trim()) body.push('<h1>' + exHtmlEsc('《' + title + '》') + '</h1>');
-  items.forEach(function(it){
+  exVolGroups(items).forEach(function(g){
+    if(g.vol) body.push('<h2 class="vol">' + exHtmlEsc('【' + g.vol + '】') + '</h2>');
+    g.items.forEach(function(it){
     var head = exChapterHead(it).split('\n').filter(function(x){ return x.trim(); });
     head.forEach(function(h){ body.push('<h2>' + exHtmlEsc(h) + '</h2>'); });
     var __blank = false;
@@ -1993,11 +2015,13 @@ function exDocHtml(title, items){
       __blank = false;
       body.push('<p>' + exHtmlEsc(t) + '</p>');
     });
+    });
   });
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + exHtmlEsc(title) + '</title>'
     + '<style>@page{size:A4;margin:0}body{font-family:"宋体",serif;font-size:12pt;line-height:1.6;color:#000;margin:0}'
     + 'h1{font-family:"黑体";font-size:18pt;text-align:center;font-weight:bold;margin:0 0 18pt}'
     + 'h2{font-family:"黑体";font-size:14pt;font-weight:bold;margin:16pt 0 8pt}'
+    + 'h2.vol{font-family:"黑体";font-size:16pt;font-weight:bold;text-align:center;margin:22pt 0 10pt}'
     + 'p{margin:0 0 6pt;text-indent:2em;text-align:justify}</style></head><body>'
     + body.join('') + '</body></html>';
 }
@@ -2020,7 +2044,11 @@ async function exPdf(html){
 }
 function exWrite(filePath, fmt, title, items){
   if(fmt === 'docx'){
-    var chs = items.map(function(it){ return { title: exChapterHead(it).replace(/\n+/g, '　'), text: String((it && it.body) || '') }; });
+    var chs = [];
+    exVolGroups(items).forEach(function(g){
+      if(g.vol) chs.push({ title: '【' + g.vol + '】', text: '' });
+      g.items.forEach(function(it){ chs.push({ title: exChapterHead(it).replace(/\n+/g, '　'), text: String((it && it.body) || '') }); });
+    });
     fs.writeFileSync(filePath, buildDocx(String(title || ''), chs));
     return Promise.resolve();
   }
