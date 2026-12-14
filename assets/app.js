@@ -5350,6 +5350,122 @@ function ipRangeStart(t){
   if(rg) return rg.start;
   return aiFlowDetailOrder(t);
 }
+/* ===== 正文联动（v0.6.39）=====
+   作者有时候自己先写了一部分正文，希望 IP 改编排大纲/细纲时按已写的来。
+   这里列出本书正文卷里有内容的章节，勾上的会作为「既成事实」塞进提示词。 */
+function ipLinkStore(w){
+  if(!w) return null;
+  if(!w.ipLink || typeof w.ipLink !== "object") w.ipLink = { ids: [], open: false };
+  if(!Array.isArray(w.ipLink.ids)) w.ipLink.ids = [];
+  return w.ipLink;
+}
+function ipLinkChapters(w){
+  var out = [];
+  if(!w) return out;
+  (w.vols || []).forEach(function(v){
+    if(v.isRel) return;
+    try{ if(typeof isRefVol === "function" && isRefVol(v)) return; }catch(eR){}
+    (v.chapters || []).forEach(function(c){
+      var len = countText(stripTags(c.content || ""));
+      if(len > 0) out.push({ id: c.id, title: String(c.title || "未命名"), vol: String(v.title || ""), len: len });
+    });
+  });
+  return out;
+}
+function ipLinkInfoText(t){
+  var el = document.getElementById("ipLinkInfo");
+  if(el) el.textContent = t || "";
+}
+function ipLinkSummary(){
+  var w = getEdWork(), st = ipLinkStore(w);
+  if(!st) return;
+  var list = ipLinkChapters(w);
+  var picked = list.filter(function(x){ return st.ids.indexOf(x.id) >= 0; });
+  var chars = picked.reduce(function(a, b){ return a + b.len; }, 0);
+  if(!picked.length){
+    ipLinkInfoText("未链接" + (list.length ? "（本书有 " + list.length + " 节可链接）" : "（正文卷还没内容）"));
+    return;
+  }
+  ipLinkInfoText("已链接 " + picked.length + " 节 · " + chars + " 字");
+}
+function ipRenderLink(){
+  var w = getEdWork();
+  var box = document.getElementById("ipLinkList");
+  var st = ipLinkStore(w);
+  if(!box || !st) return;
+  var list = ipLinkChapters(w);
+  box.innerHTML = "";
+  if(!list.length){
+    var none = document.createElement("div");
+    none.className = "ip-link-item ip-link-none";
+    none.textContent = "本书正文卷还没有已写内容：先自己写几集（或把稿子粘进正文卷），再点这里刷新";
+    box.appendChild(none);
+  }else{
+    list.forEach(function(it){
+      var row = document.createElement("label");
+      row.className = "ip-link-item";
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = st.ids.indexOf(it.id) >= 0;
+      cb.addEventListener("change", function(){
+        var arr = st.ids.filter(function(x){ return x !== it.id; });
+        if(cb.checked) arr.push(it.id);
+        st.ids = arr;
+        persist();
+        ipLinkSummary();
+      });
+      var sp = document.createElement("span");
+      sp.textContent = (it.vol ? it.vol + " · " : "") + it.title;
+      var ln = document.createElement("span");
+      ln.className = "ip-link-len";
+      ln.textContent = it.len + " 字";
+      row.appendChild(cb);
+      row.appendChild(sp);
+      row.appendChild(ln);
+      box.appendChild(row);
+    });
+  }
+  box.classList.toggle("show", !!st.open);
+  ipLinkSummary();
+}
+function ipToggleLinkList(force){
+  var w = getEdWork(), st = ipLinkStore(w);
+  if(!st) return;
+  st.open = (force === undefined) ? !st.open : !!force;
+  var box = document.getElementById("ipLinkList");
+  if(box) box.classList.toggle("show", !!st.open);
+  if(st.open) ipRenderLink();
+  persist();
+}
+/* 取勾选正文的文本，按预算裁剪（超长的只留前面，保证提示词别撑爆） */
+function ipLinkedText(w, budget){
+  var st = ipLinkStore(w);
+  if(!st || !st.ids.length) return "";
+  var picked = ipLinkChapters(w).filter(function(x){ return st.ids.indexOf(x.id) >= 0; });
+  if(!picked.length) return "";
+  var out = [], used = 0;
+  picked.forEach(function(it){
+    var ch = null;
+    (w.vols || []).forEach(function(v){ (v.chapters || []).forEach(function(c){ if(c.id === it.id) ch = c; }); });
+    var body = ch ? String(stripTags(ch.content || "")).trim() : "";
+    if(!body) return;
+    var head = "—已写正文：" + it.title + "（" + countText(body) + " 字）—";
+    if(used + head.length + 200 > budget) return;
+    var room = Math.max(200, budget - used - head.length);
+    var seg = body.length > room ? body.slice(0, room) + "…" : body;
+    out.push(head + "\n" + seg);
+    used += head.length + seg.length + 2;
+  });
+  return out.length ? out.join("\n\n") : "";
+}
+function ipLinkBlock(w, budget, kind){
+  var t = ipLinkedText(w, budget);
+  if(!t) return "";
+  var rule = (kind === "detail")
+    ? "【正文联动（硬性）】上面是作者本人已经写好的定稿正文。细纲每一集的场次和事件都必须跟它接得上：已经演过的情节不要重演一遍，也不要改写它的结果；没写的部分要顺着这些正文的结尾往下推；人物称呼、人物关系、设定细节一律沿用，不许另起一套。"
+    : "【正文联动（硬性）】上面是作者本人已经写好的定稿正文。编排大纲时，凡涉及已经写过的人和事，必须与它完全一致：事件结果、人物关系、称呼、设定细节都不许改，也不许把已经演完的剧情再排一遍；后面的集数只能顺着它往下推。";
+  return "\n\n【作者已写正文（必须承接，不许推翻）】\n" + t + "\n\n" + rule;
+}
 /* 汇总作品相关里所有（IP）开头的章节 */
 function ipCollect(w){
   var vol = aiFlowRefVol(w);
@@ -5543,6 +5659,7 @@ function ipOpen(){
   ipRenderFiles();
   ipSyncNovelInfo();
   ipRefreshPreviews();
+  ipRenderLink();
   if(!TPL_LOADED) renderTemplates(); else tplRefreshSelectors();
   if(!ipBusy) ipBgDetached = false;
   ipBgHideCard();
@@ -5852,6 +5969,7 @@ async function ipGenOutline(){
       var novelDig = novelSrc ? ipNovelRangeDigest(novelSrc, total, from, to, 1500, 16000) : "";
       var usr = "【原著改编底稿（节选）】\n" + ipClip(g2.dig, 6000)
         + (novelDig ? "\n\n【原著对应区间（1:1 对照母本，已按集切好）】\n" + novelDig : "")
+        + ipLinkBlock(w, 6000, "outline")
         + "\n\n【剧本设定（节选）】\n" + ipClip(g2.setting, 7000) + tplB
         + (prev ? "\n\n【已经排好的前几集】\n" + prev : "")
         + "\n\n请为《" + w.title + "》排第 " + from + " 集到第 " + to + " 集的分集大纲。一集一行，格式必须是：\n第" + from + "集：核心事件（一句话，含冲突）｜钩子：本集结尾留下什么悬念\n一直写到第" + to + "集。\n"
@@ -5906,6 +6024,7 @@ async function ipGenDetail(){
       var usr = tplB + (ol ? "【本段分集大纲】\n" + ol + "\n\n" : "")
         + "【原著改编底稿（节选）】\n" + ipClip(g2.dig, 4000)
         + (novelDig2 ? "\n\n【原著对应区间（1:1 对照母本，已按集切好）】\n" + novelDig2 : "")
+        + ipLinkBlock(w, 5000, "detail")
         + "\n\n【剧本设定（节选）】\n" + ipClip(g2.setting, 5000)
         + "\n\n请为《" + w.title + "》写第 " + from + " 集到第 " + to + " 集的分集细纲。每集格式严格如下：\n【第" + from + "集】\n场次：1. 内景 地点 时间；2. 外景 地点 时间（2~4 个场次，每场一句话说清发生什么）\n冲突：……\n反转/爽点：……\n结尾钩子：……\n台词要点：2~3 句关键台词（角色名：台词）\n"
         + "【剧情 1:1 硬要求】每集细纲必须对着它那一段原著来排：原著里这一集出了哪几件事、谁跟谁起冲突、结果怎样，场次就按这些事件拆（有几个关键事件就几场，2~4 场），不许增加原著没有的事件，也不许把后面集数的情节提前写进来。\n"
@@ -6312,6 +6431,22 @@ document.getElementById("ipStop").addEventListener("click", function(){
   if(bs) bs.style.display = "none";
 });
 document.getElementById("ipMask").addEventListener("click", function(e){ if(e.target === this) ipClose(); });
+document.getElementById("ipLinkPick").addEventListener("click", function(){ ipToggleLinkList(); });
+document.getElementById("ipLinkAll").addEventListener("click", function(){
+  var w = getEdWork(), st = ipLinkStore(w);
+  if(!st) return;
+  st.ids = ipLinkChapters(w).map(function(x){ return x.id; });
+  ipToggleLinkList(true);
+  ipRenderLink();
+  persist();
+});
+document.getElementById("ipLinkNone").addEventListener("click", function(){
+  var w = getEdWork(), st = ipLinkStore(w);
+  if(!st) return;
+  st.ids = [];
+  ipRenderLink();
+  persist();
+});
 ["ipEpisodes", "ipEpChars", "ipBodyFrom", "ipBodyTo"].forEach(function(id){
   var el = document.getElementById(id);
   if(el) el.addEventListener("change", function(){ ipSavePlan(); });

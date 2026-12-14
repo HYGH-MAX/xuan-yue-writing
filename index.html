@@ -645,6 +645,13 @@ input{font-family:inherit}
 .ip-file-empty{font-size:12px;color:var(--ink-3)}
 
 .ip-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2)}
+.ip-link-list{display:none;max-height:170px;overflow:auto;border:1px solid var(--line-strong);border-radius:8px;padding:6px 8px;margin-top:8px;background:var(--bg)}
+.ip-link-list.show{display:block}
+.ip-link-item{display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:12px;color:var(--ink-2);cursor:pointer;border-radius:6px}
+.ip-link-item:hover{color:var(--brand)}
+.ip-link-item .ip-link-len{margin-left:auto;color:var(--ink-3);font-size:11px;white-space:nowrap}
+.ip-link-item.ip-link-none{color:var(--ink-3);cursor:default;line-height:1.7}
+.ip-link-item.ip-link-none:hover{color:var(--ink-3)}
 
 .ed-tool.ip-tool{font-weight:700;letter-spacing:.5px}
 
@@ -1720,7 +1727,7 @@ body.ed-batch-on .ed-ch-check{opacity:1}
 
       </button>
 
-      <div class="side-ver">炫阅写作 v0.6.38 · 本地版</div>
+      <div class="side-ver">炫阅写作 v0.6.39 · 本地版</div>
 
     </div>
 
@@ -2667,6 +2674,28 @@ body.ed-batch-on .ed-ch-check{opacity:1}
         <span class="ai-flow-tpl-info" id="ipTplInfo">不套模板：按内置剧本格式生成</span>
 
       </div>
+
+    </div>
+
+
+
+    <div class="ip-sec">
+
+      <div class="ip-sec-head"><span>正文联动（可选）</span><span class="ip-sec-hint" id="ipLinkInfo">未链接</span></div>
+
+      <div class="ai-flow-chars-row">
+
+        <button class="btn-ghost" id="ipLinkPick">选择要联动的正文</button>
+
+        <button class="btn-ghost" id="ipLinkAll">全选</button>
+
+        <button class="btn-ghost" id="ipLinkNone">清空</button>
+
+        <span class="ai-flow-hint">勾上你自己写过的章节：排大纲、排细纲时当成既成事实，接着它往下写，不推翻、不重演</span>
+
+      </div>
+
+      <div class="ip-link-list" id="ipLinkList"></div>
 
     </div>
 
