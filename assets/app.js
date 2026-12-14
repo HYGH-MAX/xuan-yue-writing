@@ -4388,6 +4388,52 @@ function aiFlowTopicReq(p){
   lines.push("");
   return lines.join("\n");
 }
+/* ===== 中文成稿兜底清理（v0.6.38）=====
+   本地模型偶尔会在中文里塞英文单词（trigger / hook / plot / CEO），或者用 ** 加粗，
+   以前这些会原样落进设定、细纲和正文。这里统一过一遍：
+   ① 去掉 Markdown 记号（** __ ~~ 反引号 # 标题井号 - 列表符）；
+   ② 常见英文写作词按词表换成中文（trigger→触发、hook→钩子…）；
+   ③ 仍残留的英文词直接删掉，并收拾多余空格与重复标点。 */
+var ZH_WORD_MAP = [
+  ["worldbuilding", "世界观"], ["foreshadowing", "铺垫"], ["cliffhanger", "悬念"],
+  ["storyline", "故事线"], ["protagonist", "主角"], ["antagonist", "反派"],
+  ["characters", "人物"], ["subplot", "支线"], ["dialogue", "对白"],
+  ["suspense", "悬念"], ["conflict", "冲突"], ["flashback", "闪回"],
+  ["logline", "一句话卖点"], ["trigger", "触发"], ["triggers", "触发"],
+  ["pacing", "节奏"], ["beats", "节点"], ["beat", "节点"],
+  ["plot", "情节"], ["twist", "反转"], ["climax", "高潮"],
+  ["arc", "主线"], ["setting", "设定"], ["character", "人物"],
+  ["ending", "结局"], ["trope", "套路"], ["hooks", "钩子"], ["hook", "钩子"],
+  ["scene", "场景"], ["mood", "氛围"], ["tone", "基调"], ["emo", "情绪"],
+  ["pitch", "卖点"], ["boss", "老板"], ["ceo", "总裁"], ["ppt", "幻灯片"],
+  ["pdf", "文件"], ["app", "应用"], ["vip", "贵宾"], ["gps", "导航"],
+  ["dna", "基因"], ["kpi", "指标"], ["hr", "人事"], ["ok", "好"],
+  ["her", "她"], ["him", "他"], ["his", "他的"], ["she", "她"], ["he", "他"],
+  ["they", "他们"], ["them", "他们"], ["and", "和"], ["but", "但"], ["very", "很"]
+];
+function zhClean(t){
+  var s = String(t || "");
+  if(!s) return s;
+  /* ① Markdown 记号 */
+  s = s.replace(/\*\*/g, "").replace(/__/g, "").replace(/~~/g, "").replace(/`/g, "");
+  s = s.split("\n").map(function(ln){
+    var l = ln.replace(/^[ \t]*#{1,6}[ \t]*/, "");
+    if(/^[ \t]*[-*+][ \t]+/.test(l)) l = l.replace(/^[ \t]*[-*+][ \t]+/, "");
+    return l;
+  }).join("\n");
+  /* ② 常见英文词换中文（不区分大小写，按整词匹配） */
+  ZH_WORD_MAP.forEach(function(pair){
+    s = s.replace(new RegExp("\\b" + pair[0] + "\\b", "gi"), pair[1]);
+  });
+  /* ③ 残留英文词（2 个字母以上）直接删；单个字母、1V1 这类混排保留 */
+  s = s.replace(/[A-Za-z]{2,12}/g, "");
+  /* 收拾空格与重复标点 */
+  s = s.replace(/[ \t]{2,}/g, " ");
+  s = s.replace(/([\u4e00-\u9fa5，。！？、；：“”‘’（）《》—…])[ \t]+([\u4e00-\u9fa5，。！？、；：“”‘’（）《》—…])/g, "$1$2");
+  s = s.replace(/^[ \t]+|[ \t]+$/gm, "");
+  s = s.replace(/，\s*，/g, "，").replace(/。\s*。/g, "。").replace(/^\s+/, "");
+  return s;
+}
 function aiFlowBuildBase(p, opts){
   opts = opts || {};
   var w0 = getEdWork();
@@ -4411,6 +4457,7 @@ function aiFlowBuildBase(p, opts){
   }
   if(AI_FLOW_LIB_STYLE) parts.push(AI_FLOW_LIB_STYLE);
   if(AI_FLOW_PERSONAL_STYLE) parts.push(AI_FLOW_PERSONAL_STYLE);
+  parts.push("【语言与符号（硬性）】整篇只用中文写：不许出现英文单词、英文缩写（trigger、hook、plot、CEO、PPT 这类一律换成中文说法；人名、地名、专有名词也写成中文）。不许用 **、__、##、- 这类 Markdown 记号做加粗或标题，要强调就用中文标点或直接叙述。写完自查一遍：正文里不该有一个英文字母。");
   parts.push("【硬性规矩·自报字数】不许写「只答了四个字：……」「说了三个字：……」这类句子——要写台词就直接写台词，不要替读者数字数。万一必须保留这种写法，数字必须和引号里的实际字数完全一致（引号里几个字就写几个字，标点不计）。");
   parts.push(aiFlowModeRule(p));
   /* 短篇：把「预估字数」告诉 AI，让它据此规划章节数，避免章数过多或过少 */
@@ -4485,7 +4532,7 @@ async function aiFlowGenerate(stepLabel, sys, usr){
   try {
     var r = await aiChatOnce(cfg, sys, usr, aiFlowOutTokens(usr));
     if(!r || !r.ok) throw new Error((r && r.error) || "请求失败");
-    var out = String(r.text || "").trim();
+    var out = zhClean(String(r.text || "").trim());
     if(!out){
       aiFlowGenBusy = false;
       var why = "模型没有返回正文";
@@ -4976,6 +5023,7 @@ async function aiFlowGenBody(){
         shortSys += "细纲现在有 " + chs.length + " 条，与 " + __wantSec + " 节不一致时一律以 " + __wantSec + " 节为准：相邻细纲合并进同一节，或一条细纲拆成两节，不要按细纲条数决定节数。";
       }
       shortSys += "每一节约等于一个小场景，节与节之间要有推进感；整篇不许中断、不许停在半截。";
+      shortSys += "只用中文写：不许夹英文单词或缩写（trigger、hook、plot 这类换中文说法），不许用 ** 这类 Markdown 符号。";
       var __sysMode = (p && p.mode) || aiFlowMode || "original";
       shortSys += (__sysMode === "original")
         ? "整篇保持同一叙述人称与口吻，段落长度统一；每一段只推进当前场景，不要在一段里跳时间、跳地点、换人。"
@@ -5023,7 +5071,7 @@ async function aiFlowGenBody(){
           r = await aiChatOnce(cfg, shortSys, usr, maxTok);
         }
         if(!r || !r.ok) throw new Error((r && r.error) || "正文生成失败");
-        var seg = String(r.text || "").trim();
+        var seg = zhClean(String(r.text || "").trim());
         if(!seg) break;
         if(!partsText.length){
           /* 第一段里带导语：拆出来单独成章，正文部分才算字数 */
@@ -5047,6 +5095,7 @@ async function aiFlowGenBody(){
         if(aiFlowSectionCount(full) < 2) full = aiFlowShortSections(full, __forceSec);
         info.textContent = "短篇生成中：已写 " + written + "/" + total + " 字，按每节约 " + aiFlowShortChapterChars(p) + " 字排成 " + aiFlowSectionCount(full) + " 节…";
       }catch(eSec){}
+      try{ full = zhClean(full); introText = zhClean(introText); }catch(eZH){}
       if(full && !aiFlowStop){
         /* 先把当前编辑器里的内容存回原章节，再写入新稿，避免旧内容把新稿覆盖掉 */
         try{ saveCurrentChapter(); }catch(e0){}
@@ -5158,7 +5207,7 @@ async function aiFlowGenBody(){
             r2 = await aiChatOnce(cfg, sys2, usr2);
           }
           if(!r2 || !r2.ok) throw new Error((r2 && r2.error) || "正文生成失败");
-          var seg = String(r2.text || "").trim();
+          var seg = zhClean(String(r2.text || "").trim());
           if(!seg) break;
           if(edType === "drama"){
             var startSeq = 1;
