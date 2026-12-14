@@ -5942,6 +5942,55 @@ async function ipGenSetting(){
     ipBusyEnd("ipGenSetting");
   }
 }
+/* 已演/已排剧情清单：把前 N 集的大纲条目压成清单喂给模型，防止 60 集里循环重复 */
+function ipPrevBeats(outline, beforeEp, budget, perLine){
+  if(!outline || beforeEp < 1) return "";
+  budget = budget || 4800; perLine = perLine || 56;
+  var list = {};
+  String(outline).split(/\n+/).forEach(function(raw){
+    var l = raw.trim();
+    var m = l.match(/^【?第\s*(\d+)\s*集/);
+    if(!m) return;
+    var no = parseInt(m[1], 10);
+    if(!no || no > beforeEp || list[no]) return;
+    var one = "第" + no + "集：" + l.replace(/^【?第\s*\d+\s*集\s*】?\s*[：:]?\s*/, "").replace(/\s+/g, " ").trim();
+    if(one.length > perLine) one = one.slice(0, perLine) + "…";
+    list[no] = one;
+  });
+  var arr = [];
+  for(var i = 1; i <= beforeEp; i++){ if(list[i]) arr.push(list[i]); }
+  var out = arr.join("\n");
+  /* 太长就丢掉最早的几集，保留最近的（越近的越容易被重复） */
+  while(out.length > budget && arr.length > 1){ arr.shift(); out = arr.join("\n"); }
+  return out;
+}
+/* 行级去重集合（比对两集正文有多像） */
+function ipNormLines(txt){
+  var out = [], seen = {};
+  String(txt || "").split("\n").forEach(function(raw){
+    var l = raw.trim().replace(/^∆/, "").replace(/[\s，。！？、,.!?"'（）()：:]/g, "");
+    if(l.length < 8 || seen[l]) return;
+    seen[l] = 1; out.push(l);
+  });
+  return out;
+}
+/* 本集与前面若干集的重复度：命中就返回最像的那一集 */
+function ipRepeatHit(txt, vol, ep, windowN){
+  var base = ipNormLines(txt);
+  if(!base.length) return null;
+  var hit = null;
+  for(var k = 1; k <= (windowN || 8); k++){
+    var prev = ipFindChapterByEp(vol, ep - k);
+    if(!prev) continue;
+    var set = ipNormLines(stripTags(prev.content || ""));
+    if(!set.length) continue;
+    var inter = 0, sample = [];
+    base.forEach(function(l){ if(set.indexOf(l) >= 0){ inter++; if(sample.length < 2) sample.push(l); } });
+    var score = inter / Math.min(base.length, set.length);
+    if(!hit || score > hit.score) hit = { ep: ep - k, score: score, sample: sample.join("／") };
+  }
+  return (hit && hit.score >= 0.4) ? hit : null;
+}
 /* ③ 分集大纲：每 10 集一组 */
 async function ipGenOutline(){
   if(ipBusy){ ipStatus("正在生成中，请稍候…", true); return; }
@@ -5953,6 +6002,10 @@ async function ipGenOutline(){
   if(!g.dig){ ipStatus("还没扒原著：先点「① 通读原著，扒取改编素材」", true); return; }
   var p = ipPlan();
   var total = p.episodes;
+  /* 没粘原著全文时，全靠底稿改编几十集，素材会不够、最容易前后循环，先提醒一句 */
+  if(!ipNovelTextNow() && total > 20){
+    toast("提示：还没粘原著全文，只用 " + String(g.dig || "").length + " 字底稿改编 " + total + " 集，素材容易不够、前后剧情会循环；建议把原著全文粘到「原著全文」框里再排大纲");
+  }
   ipBusyBegin("ipGenOutline", "排分集大纲");
   var made = 0;
   try {
@@ -5961,11 +6014,8 @@ async function ipGenOutline(){
       var to = Math.min(total, from + 9);
       ipStatus("排分集大纲：第 " + from + "-" + to + " 集…");
       var g2 = ipCollect(w);
-      var prev = "";
-      if(g2.outline){
-        var lines = g2.outline.split(/\n+/).filter(function(l){ return /^【?第\s*\d+\s*[集]/.test(l.trim()); });
-        prev = lines.slice(-3).join("\n");
-      }
+      /* 把前面所有集的条目都给模型（不是只看最后 3 行），否则它排到中后段就会把前面的剧情再来一轮 */
+      var prev = ipPrevBeats(g2.outline, from - 1, 5200, 56);
       var tplB = await ipTplBlock("outline", from);
       var novelSrc = ipNovelTextNow();
       var novelDig = novelSrc ? ipNovelRangeDigest(novelSrc, total, from, to, 1500, 16000) : "";
@@ -5973,9 +6023,16 @@ async function ipGenOutline(){
         + (novelDig ? "\n\n【原著对应区间（1:1 对照母本，已按集切好）】\n" + novelDig : "")
         + ipLinkBlock(w, 6000, "outline")
         + "\n\n【剧本设定（节选）】\n" + ipClip(g2.setting, 7000) + tplB
-        + (prev ? "\n\n【已经排好的前几集】\n" + prev : "")
-        + "\n\n请为《" + w.title + "》排第 " + from + " 集到第 " + to + " 集的分集大纲。一集一行，格式必须是：\n第" + from + "集：核心事件（一句话，含冲突）｜钩子：本集结尾留下什么悬念\n一直写到第" + to + "集。\n"
+        + (prev ? "\n\n【已经排好的前 " + (from - 1) + " 集（这些事件已经用掉，本组绝对不许重演）】\n" + prev : "")
+        + "\n\n全剧共 " + total + " 集，本组负责第 " + from + " 集到第 " + to + " 集（占全剧 " + Math.round((from - 1) / total * 100) + "%~" + Math.round(to / total * 100) + "%），本组内容必须落在与这个位置相符的故事阶段。\n"
+        + "请为《" + w.title + "》排第 " + from + " 集到第 " + to + " 集的分集大纲。一集一行，格式必须是：\n第" + from + "集：核心事件（一句话，含冲突）｜钩子：本集结尾留下什么悬念\n一直写到第" + to + "集。\n"
         + "【剧情 1:1 硬要求】每集只改编上面「原著对应区间」里属于它那一段已经发生的事：事件顺序、前因后果、人物做了什么、结果如何，必须跟原著一致；允许合并过场、压缩叙述、把描写换成台词和 ∆ 动作，禁止新增原著没有的主线事件、人物和反转，也不许把后面集数的剧情提前挪过来。\n"
+        + "【禁止循环硬要求（最重要）】\n"
+        + "1）「已经排好的前 N 集」里演过的事件，本组一律不许再演一遍，也不许换个人、换个地点、换个说法重演同一件事：已经摊过牌就不许再摊一次，已经开过庭就不许再开一次，已经跳过楼就不许再跳一次，已经离过婚、已经搬过家都不许再来一轮；\n"
+        + "2）本组必须往前推进：时间线单向走，人物状态、已经拿到的证据、已经公开的秘密、已经断裂的关系都要延续，后面不能当没发生过；\n"
+        + "3）全剧关键高潮（摊牌、开庭、跳楼、大反转）全剧只允许出现一次，后段只能写它带来的连锁后果——新的麻烦、新的对手、新的阶段；\n"
+        + "4）原著素材如果在前面集数已经用完，就接着写「这件事之后」发生的新事件，绝对不许回头把前面的剧情再来一轮；\n"
+        + "5）写完自查：本组这几集之间、以及本组与前面各集之间，都不能有两集在讲同一件事。\n"
         + "要求：每集都要有实际推进，不许凑数；前 3 集开场即冲突；每集结尾都要有钩子；不要输出任何说明、标题或小节。";
       var r = await aiChatOnce(cfg, "你是资深短剧编剧。只输出分集大纲的条目行，不要说明。", usr, aiFlowOutTokens(usr));
       if(!r || !r.ok) throw new Error((r && r.error) || "请求失败");
@@ -6225,6 +6282,10 @@ async function ipGenBody(){
   var dmap = ipDetailMap(w);
   var chars = parseInt(document.getElementById("ipEpChars").value, 10);
   if(isNaN(chars) || chars <= 0) chars = p.epChars;
+  /* 勾了「已写的集也重写」就整集覆盖，不接着旧内容续写 */
+  var bodyOverOn = false;
+  var overEl = document.getElementById("ipBodyOver");
+  if(overEl) bodyOverOn = !!overEl.checked;
   var targetVol = null;
   for(var i = 0; i < (w.vols || []).length; i++){ if(!w.vols[i].isRel && !isRefVol(w.vols[i])){ targetVol = w.vols[i]; break; } }
   if(!targetVol){
@@ -6265,6 +6326,8 @@ async function ipGenBody(){
         if(m) exist = c;
       });
       var existLen = exist ? stripTags(exist.content || "").trim().length : 0;
+      var overWrite = !!(bodyOverOn && exist && existLen > 0);
+      if(overWrite) existLen = 0;
       if(exist && existLen > 0 && existLen >= Math.floor(chars * 0.6)){
         skipped++;
         ipBodyInfo("第 " + ep + " 集已有 " + existLen + " 字（目标 " + chars + " 字），已写够，跳过");
@@ -6277,6 +6340,8 @@ async function ipGenBody(){
       var ol = ipRangeLines(g.outline, ep, ep);
       var novelEp = ipNovelEpBlock(ipNovelTextNow(), ipPlan().episodes, ep, 10000);
       var contBlock = ipContinuityBlock(targetVol, ep);
+      /* 全剧已演过的事件清单：模型看不到就会把前面的冲突再演一遍 */
+      var beats = ipPrevBeats(g.outline, ep - 1, 4200, 46);
       var startSeq = 1;
       if(half){
         var smRe = /场\s*[0-9]+\s*[-－—]\s*([0-9]+)/g, sm = null, maxSeq = 0;
@@ -6297,6 +6362,7 @@ async function ipGenBody(){
           + "\n（续写的第一场必须接着这一场的时间、地点和动作往下走，场次号从 场" + ep + "-" + startSeq + " 开始）\n\n";
       }
       var usr = tplB + (g.setting ? "【剧本设定（节选）】\n" + ipClip(g.setting, 6000) + "\n\n" : "")
+        + (beats ? "【已经演过的剧情（第 1-" + (ep - 1) + " 集，禁止重演）】\n" + beats + "\n\n" : "")
         + (ol ? "【本集大纲】\n" + ol + "\n\n" : "")
         + (epDetail ? "【本集细纲】\n" + epDetail + "\n\n" : "")
         + (novelEp ? novelEp + "\n\n" : "")
@@ -6305,10 +6371,11 @@ async function ipGenBody(){
         + (AI_FLOW_LIB_STYLE ? AI_FLOW_LIB_STYLE + "\n\n" : "")
         + "请写【第" + ep + "集】的短剧剧本正文，约 " + need + " 字" + (half ? "（本集已有 " + existLen + " 字，接着往下写，只输出续写部分，不要重复已有内容，场次号从 场" + ep + "-" + startSeq + " 开始）" : "")
         + "。剧情 1:1 对照上面「本集对应原著」：这一集演的事、先后顺序、人物做了什么、结果如何必须跟原著一致，只做剧本化（把叙述改成 ∆ 动作和台词），禁止另编剧情、禁止把下一集的事提前写。只写这一集，写完就停。\n\n"
+        + "【不许循环】上面「已经演过的剧情」里列过的事件不许再演一遍：同样的砸东西、同样的拿刀、同样的爬窗台、同样的摊牌、同样的开庭，只许在台词里一句话带过，不许整场重演；如果原著这一段素材已经被前面用掉，就演它带来的新后果、新冲突，本集必须推进到新状态。\n\n"
         + ipContinuityRules(ep) + "\n\n" + fmtSpec;
-      var txt = "", lastErr = "", tries = 0;
+      var txt = "", lastErr = "", tries = 0, repNote = "";
       while(tries < 3){
-        var r = await aiChatOnce(cfg, "你是资深短剧编剧，写的是能直接开机拍摄的短剧剧本，不是小说：只写场次行「场N-M 时间 内/外 地点」、人物行、∆ 开头的动作行、台词行「角色名（情绪）：台词」，禁止成段叙述、心理描写、环境铺陈和比喻。按分集细纲和原著对应片段写剧本正文，剧情必须 1:1 对照原著，严格衔接上一集结尾" + (half ? "，并接着本集已写内容往下写，不重复已有内容" : "") + "。必须输出正文，不能留空。直接输出本集剧本：", usr, aiFlowOutTokens(usr));
+        var r = await aiChatOnce(cfg, "你是资深短剧编剧，写的是能直接开机拍摄的短剧剧本，不是小说：只写场次行「场N-M 时间 内/外 地点」、人物行、∆ 开头的动作行、台词行「角色名（情绪）：台词」，禁止成段叙述、心理描写、环境铺陈和比喻。按分集细纲和原著对应片段写剧本正文，剧情必须 1:1 对照原著，严格衔接上一集结尾" + (half ? "，并接着本集已写内容往下写，不重复已有内容" : "") + "。必须输出正文，不能留空。直接输出本集剧本：", usr + repNote, aiFlowOutTokens(usr));
         if(!r || !r.ok){ lastErr = (r && r.error) || "请求失败"; txt = ""; }
         else {
           var cand = ipFormatBody(String(r.text || ""), ep, startSeq);
@@ -6319,6 +6386,15 @@ async function ipGenBody(){
           else if(cand && scN === 0) { txt = ""; lastErr = "写成小说段落了：没有场次行「场" + ep + "-M 时间 内/外 地点」，也没写成台词"; }
           else if(cand && scN < scNeed) { txt = ""; lastErr = "只写出 " + scN + " 场（至少 " + scNeed + " 场），场与场没分开"; }
           else { txt = ""; lastErr = "写成小说不像剧本（场次 " + stC.scenes + " 场、∆ 动作 " + stC.acts + " 行、台词 " + stC.dlg + " 行）"; }
+        }
+        /* 重复检测：与最近 8 集高度重合就判为循环，带着「上一版重复了什么」重写一次 */
+        if(txt){
+          var __rep = ipRepeatHit(txt, targetVol, ep, 8);
+          if(__rep && tries < 2){
+            repNote = "\n\n【上一版被判为重复，必须重写】你上一次写的内容和第 " + __rep.ep + " 集高度重复（相似度约 " + Math.round(__rep.score * 100) + "%），重复的句子例如：" + __rep.sample + "。本集必须写本集大纲/细纲里还没演过的新事件，禁止再演这些内容。";
+            lastErr = "与第 " + __rep.ep + " 集重复（约 " + Math.round(__rep.score * 100) + "%）";
+            txt = "";
+          }
         }
         if(txt) break;
         if(ipStopFlag) break;
@@ -6335,7 +6411,8 @@ async function ipGenBody(){
       }
       if(ipStopFlag) break;
       if(exist){
-        if(existLen > 0) exist.content = String(exist.content || "").replace(/\s+$/, "") + "\n\n" + txt;
+        if(overWrite) exist.content = txt;
+        else if(existLen > 0) exist.content = String(exist.content || "").replace(/\s+$/, "") + "\n\n" + txt;
         else exist.content = txt;
         exist.words = stripTags(exist.content).length;
       }else{
