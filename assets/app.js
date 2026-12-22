@@ -2819,6 +2819,7 @@ function aiFlowPlan(){
   if(w.aiPlan.episodes === undefined) w.aiPlan.episodes = 60;
   if(!w.aiPlan.topic || typeof w.aiPlan.topic !== "object") w.aiPlan.topic = { idea: "", count: 5, options: [], selected: "" };
   if(w.aiPlan.tpl === undefined) w.aiPlan.tpl = "";
+  aiFlowTopicNormalize(w.aiPlan);
   return w.aiPlan;
 }
 /* ===== 生成中不挡操作（v0.6.32）=====
@@ -3317,11 +3318,51 @@ function parseTopicOptions(text){
   });
   return out.slice(0, 10);
 }
+/* v0.6.43：选题多批次留存，列表下方带 ‹ 1/2 › 回退翻页 */
+function aiFlowTopicNormalize(p){
+  if(!p || !p.topic) return;
+  var t = p.topic;
+  if(!Array.isArray(t.batches)) t.batches = [];
+  if(!Array.isArray(t.options)) t.options = [];
+  if(!t.batches.length && t.options.length) t.batches = [t.options];
+  if(typeof t.batchIdx !== "number" || isNaN(t.batchIdx) || t.batchIdx < 0) t.batchIdx = 0;
+  if(t.batchIdx >= t.batches.length) t.batchIdx = t.batches.length - 1;
+  if(t.batches.length && !t.options.length) t.options = t.batches[t.batchIdx] || [];
+}
+function aiFlowTopicSyncInputs(){
+  var p = aiFlowPlan();
+  if(!p) return;
+  var items = document.querySelectorAll(".ai-flow-topic-item");
+  items.forEach(function(card, i){
+    if(!p.topic.options[i]) return;
+    var ins = card.querySelectorAll("input");
+    if(ins[0]) p.topic.options[i].title = ins[0].value.trim();
+    if(ins[1]) p.topic.options[i].desc = ins[1].value.trim();
+  });
+}
+function aiFlowTopicGo(idx){
+  var p = aiFlowPlan();
+  if(!p || !p.topic) return;
+  aiFlowTopicSyncInputs();
+  var n = p.topic.batches.length;
+  if(!n) return;
+  if(idx < 0) idx = 0;
+  if(idx > n - 1) idx = n - 1;
+  p.topic.batchIdx = idx;
+  p.topic.options = p.topic.batches[idx] || [];
+  persist();
+  renderAiFlowTopics();
+}
 function renderAiFlowTopics(){
   var p = aiFlowPlan();
   var list = document.getElementById("aiFlowTopicList");
   list.innerHTML = "";
-  if(!p || !p.topic || !p.topic.options || !p.topic.options.length){ return; }
+  aiFlowTopicNormalize(p);
+  var pg = document.getElementById("aiFlowTopicPager");
+  if(!p || !p.topic || !p.topic.options || !p.topic.options.length){
+    if(pg) pg.style.display = "none";
+    return;
+  }
   p.topic.options.forEach(function(o, i){
     var card = document.createElement("div");
     card.className = "ai-flow-topic-item";
@@ -3338,13 +3379,31 @@ function renderAiFlowTopics(){
     pick.className = "btn-solid ai-flow-topic-pick";
     pick.textContent = "选用";
     pick.addEventListener("click", function(){ aiFlowPickTopic(i); });
+    t.addEventListener("change", function(){ if(p.topic.options[i]){ p.topic.options[i].title = t.value.trim(); } persist(); });
+    d.addEventListener("change", function(){ if(p.topic.options[i]){ p.topic.options[i].desc = d.value.trim(); } persist(); });
     card.appendChild(no);
     card.appendChild(t);
     card.appendChild(d);
     card.appendChild(pick);
     list.appendChild(card);
   });
+  if(pg){
+    var n = p.topic.batches.length;
+    pg.style.display = n > 1 ? "flex" : "none";
+    var prev = document.getElementById("aiFlowTopicPrev");
+    var next = document.getElementById("aiFlowTopicNext");
+    var cnt = document.getElementById("aiFlowTopicPage");
+    if(cnt) cnt.textContent = (p.topic.batchIdx + 1) + "/" + n;
+    if(prev) prev.disabled = p.topic.batchIdx <= 0;
+    if(next) next.disabled = p.topic.batchIdx >= n - 1;
+  }
 }
+(function(){
+  var pv = document.getElementById("aiFlowTopicPrev");
+  var nx = document.getElementById("aiFlowTopicNext");
+  if(pv) pv.addEventListener("click", function(){ var p = aiFlowPlan(); if(p) aiFlowTopicGo(p.topic.batchIdx - 1); });
+  if(nx) nx.addEventListener("click", function(){ var p = aiFlowPlan(); if(p) aiFlowTopicGo(p.topic.batchIdx + 1); });
+})();
 function aiFlowPickTopic(i){
   var p = aiFlowPlan();
   if(!p) return;
@@ -3402,11 +3461,16 @@ document.getElementById("aiFlowGenTopics").addEventListener("click", async funct
     "你是资深" + kind + "策划/编辑，擅长从创作想法中提炼有市场潜力、有差异化看点的选题方向。只输出方向列表，不要多余说明，禁止照搬例文语句。",
     (ex ? ex + "\n\n" : "") + aiFlowModeRule(p) + "\n" + aiFlowChannelRule(p && p.channel) + "\n\n请围绕以下创作想法，为《" + w.title + "》给出 " + cnt + " 个选题方向，每个方向一句话点明核心看点与差异化卖点，方向之间要拉开差异。**必须按以下格式输出，每行一个**：\n1. 方向标题：方向描述\n直接输出：\n" + idea);
   if(!res) return;
-  p.topic.options = parseTopicOptions(res);
-  if(!p.topic.options.length){ aiFlowStatus("未能解析出选题方向，请重新生成", true); return; }
+  var fresh = parseTopicOptions(res);
+  if(!fresh.length){ aiFlowStatus("未能解析出选题方向，请重新生成", true); return; }
+  aiFlowTopicNormalize(p);
+  p.topic.batches.push(fresh);
+  if(p.topic.batches.length > 6) p.topic.batches.shift();
+  p.topic.batchIdx = p.topic.batches.length - 1;
+  p.topic.options = fresh;
   persist();
   renderAiFlowTopics();
-  aiFlowStatus("已生成 " + p.topic.options.length + " 个选题方向：可直接修改、可重新生成，点「选用」进入设定");
+  aiFlowStatus("已生成第 " + (p.topic.batchIdx + 1) + " 批，共 " + p.topic.options.length + " 个选题方向：可左右翻看历史批次，可直接修改，点「选用」进入设定");
 });
 /* v0.6.36：把参考例文按自然段切开，用于 1:1 / 高仿 的逐段对照 */
 function aiFlowExampleParas(){

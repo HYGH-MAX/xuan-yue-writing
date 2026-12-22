@@ -669,6 +669,12 @@ input{font-family:inherit}
 
 .ai-flow-topic-pick{flex-shrink:0}
 
+.ai-flow-topic-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px}
+.ai-flow-topic-pager button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line-strong);background:var(--sidebar);color:var(--ink);cursor:pointer;font-size:15px;line-height:1;padding:0}
+.ai-flow-topic-pager button:hover:not(:disabled){border-color:var(--brand);color:var(--brand)}
+.ai-flow-topic-pager button:disabled{opacity:.35;cursor:default}
+.ai-flow-topic-pager span{font-size:13px;font-weight:600;color:var(--ink-2);min-width:42px;text-align:center}
+
 .ai-flow-mode{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
 
 .ai-flow-mode-lbl{font-size:13px;color:var(--ink-2);font-weight:bold}
@@ -1727,7 +1733,7 @@ body.ed-batch-on .ed-ch-check{opacity:1}
 
       </button>
 
-      <div class="side-ver">炫阅写作 v0.6.42 · 本地版</div>
+      <div class="side-ver">炫阅写作 v0.6.43 · 本地版</div>
 
     </div>
 
@@ -2454,6 +2460,12 @@ body.ed-batch-on .ed-ch-check{opacity:1}
       </div>
 
       <div class="ai-flow-topic-list" id="aiFlowTopicList"></div>
+
+      <div class="ai-flow-topic-pager" id="aiFlowTopicPager" style="display:none">
+        <button type="button" id="aiFlowTopicPrev" title="上一批">‹</button>
+        <span id="aiFlowTopicPage">1/1</span>
+        <button type="button" id="aiFlowTopicNext" title="下一批">›</button>
+      </div>
 
     </div>
 
