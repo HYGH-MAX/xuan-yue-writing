@@ -3478,9 +3478,23 @@ function aiFlowExampleParas(){
   if(!p || !p.examples || !p.examples.length) return [];
   var txt = String((p.examples[0] && p.examples[0].text) || "").replace(/\r/g, "");
   if(!txt.trim()) return [];
-  return txt.split(/\n\s*\n/).map(function(x){
-    return x.replace(/[ \t]+/g, " ").replace(/^\s+|\s+$/g, "");
-  }).filter(Boolean);
+  function cleanLine(x){ return x.replace(/[ \t]+/g, " ").replace(/^\s+|\s+$/g, ""); }
+  var paras = txt.split(/\n\s*\n/).map(cleanLine).filter(Boolean);
+  var rawLines = txt.split(/\n/).map(cleanLine).filter(Boolean);
+  /* 下载的例文常是单行排版（段与段之间没有空行）：按空行只能切出两三段，
+     逐段骨架、对照规矩、续写进度会全部静默失效。此时退回按行归并成小段。 */
+  if(paras.length < 6 && rawLines.length > paras.length * 3){
+    var lines = rawLines;
+    paras = [];
+    var buf = "", bufLen = 0;
+    lines.forEach(function(l){
+      buf = buf ? buf + " " + l : l;
+      bufLen += l.length;
+      if(bufLen >= 120){ paras.push(buf); buf = ""; bufLen = 0; }
+    });
+    if(buf) paras.push(buf);
+  }
+  return paras;
 }
 /* 逐段骨架：每段给开头原文 + 字数，模型才知道第 N 段对应哪一段 */
 function aiFlowExampleMap(p){
@@ -3488,16 +3502,36 @@ function aiFlowExampleMap(p){
   if(mode === "original" || edType === "drama") return "";
   var paras = aiFlowExampleParas();
   if(paras.length < 3) return "";
-  var cap = mode === "exact" ? 5000 : 3000;
+  var cap = mode === "exact" ? 8000 : 3000;
   var cut = mode === "exact" ? 200 : 150;
+  var maxLines = mode === "exact" ? 40 : 25;
+  var picked = [];
+  if(paras.length <= maxLines){
+    paras.forEach(function(x, i){ picked.push([i, x]); });
+  }else{
+    for(var k = 0; k < maxLines; k++){
+      var idx = Math.round(k * (paras.length - 1) / (maxLines - 1));
+      picked.push([idx, paras[idx]]);
+    }
+    /* 保证首段、末段一定进骨架，避免预算截断后文末情节看不到 */
+    picked[0] = [0, paras[0]];
+    picked[picked.length - 1] = [paras.length - 1, paras[paras.length - 1]];
+  }
   var lines = [], used = 0;
-  paras.forEach(function(x, i){
-    var one = "段" + (i + 1) + "（约" + countText(x) + "字）：" + (x.length > cut ? x.slice(0, cut) + "…" : x);
-    if(used + one.length > cap) return;
+  picked.forEach(function(pair){
+    var i = pair[0], x = pair[1];
+    var head = x.length > cut ? x.slice(0, cut) + "…" : x;
+    var one = "段" + (i + 1) + "（约" + countText(x) + "字）：" + head;
+    if(used + one.length > cap){
+      var shrink = Math.max(40, cut - 60);
+      head = x.length > shrink ? x.slice(0, shrink) + "…" : x;
+      one = "段" + (i + 1) + "（约" + countText(x) + "字）：" + head;
+      if(used + one.length > cap) return;
+    }
     lines.push(one);
     used += one.length;
   });
-  return "【参考例文逐段骨架（" + (mode === "exact" ? "1:1" : "高仿") + " 对照用，全文共 " + paras.length + " 段，下面是前 " + lines.length + " 段）】\n" + lines.join("\n");
+  return "【参考例文逐段骨架（" + (mode === "exact" ? "1:1" : "高仿") + " 对照用，全文共 " + paras.length + " 段，下面均匀列出 " + lines.length + " 段）】\n" + lines.join("\n");
 }
 function aiFlowExamplesText(){
   var p = aiFlowPlan();
@@ -3517,7 +3551,7 @@ function aiFlowExamplesText(){
     }
   }
   var budget = mode === "exact" ? 12000 : mode === "mimic" ? 8000 : 6000;
-  var per = mode === "exact" ? 3000 : mode === "mimic" ? 2500 : 1500;
+  var per = mode === "exact" ? 6000 : mode === "mimic" ? 2500 : 1500;
   var out = [];
   p.examples.forEach(function(ex){
     if(out.length >= budget) return;
