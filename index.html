@@ -1733,7 +1733,7 @@ body.ed-batch-on .ed-ch-check{opacity:1}
 
       </button>
 
-      <div class="side-ver">炫阅写作 v0.6.46 · 本地版</div>
+      <div class="side-ver">炫阅写作 v0.6.47 · 本地版</div>
 
     </div>
 
@@ -2498,7 +2498,17 @@ body.ed-batch-on .ed-ch-check{opacity:1}
 
         <input type="number" id="aiFlowTotalWords" value="100" min="1" max="2000">
 
-        <span class="ai-flow-hint">万字（长篇：设定、大纲、支线按这个总篇幅铺；按每章字数推算全书章数）</span>
+        <span class="ai-flow-hint">万字（长篇：设定、大纲、支线按这个总篇幅铺）</span>
+
+      </div>
+
+      <div class="ai-flow-chars-row" id="aiFlowTotalChRow" style="display:none">
+
+        <label>预计章节</label>
+
+        <input type="number" id="aiFlowTotalCh" value="500" min="1" max="10000">
+
+        <span class="ai-flow-hint">章（长篇全书总章数；生成某一段细纲/正文时，AI 知道这只是其中一部分，不会把这批章节写成完结）</span>
 
       </div>
       <div class="form-tip">下面显示的是从「作品相关」卷里标题含「设定」的章节抓来的内容，这里不能直接改——要改就去作品相关改那一章，每次生成前都会自动重读最新版本。AI 生成的结果会新建章节「（新）设定」，不覆盖你手写的内容。</div>

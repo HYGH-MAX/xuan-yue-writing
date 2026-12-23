@@ -84,7 +84,7 @@ function normalizeWorks(w){
       if(x.profile === undefined) x.profile = "";
       /* AI 创作助手数据：设定 / 大纲 / 细纲 / 例文 / 字数 */
       if(!x.aiPlan || typeof x.aiPlan !== "object"){
-        x.aiPlan = { setting: "", outline: "", detail: "", examples: [], charsPerChapter: 2000, shortChars: 1000, shortTotal: 8000, detailN: 20, episodes: 60, totalWords: 100 };
+        x.aiPlan = { setting: "", outline: "", detail: "", examples: [], charsPerChapter: 2000, shortChars: 1000, shortTotal: 8000, detailN: 20, episodes: 60, totalWords: 100, totalCh: 500 };
       }
       if(!Array.isArray(x.aiPlan.examples)) x.aiPlan.examples = [];
     if(x.aiPlan.channel === undefined) x.aiPlan.channel = "any";
@@ -95,6 +95,7 @@ function normalizeWorks(w){
       if(x.aiPlan.detailN === undefined) x.aiPlan.detailN = 20;
       if(x.aiPlan.episodes === undefined) x.aiPlan.episodes = 60;
       if(x.aiPlan.totalWords === undefined) x.aiPlan.totalWords = 100;
+      if(x.aiPlan.totalCh === undefined) x.aiPlan.totalCh = 500;
       /* 选题方向：想法 / 生成数量 / 方向列表 / 已选方向 */
       if(!x.aiPlan.topic || typeof x.aiPlan.topic !== "object") x.aiPlan.topic = { idea: "", count: 5, options: [], selected: "" };
       if(x.aiPlan.topic.count === undefined) x.aiPlan.topic.count = 5;
@@ -2808,7 +2809,7 @@ function aiFlowPlan(){
   if(!w) return null;
   /* 新建的书在内存里还没有 aiPlan（只在下次启动 load 时补），这里惰性补上，避免读写报错 */
   if(!w.aiPlan || typeof w.aiPlan !== "object"){
-    w.aiPlan = { setting: "", outline: "", detail: "", examples: [], charsPerChapter: 2000, shortChars: 1000, shortTotal: 8000, detailN: 20, episodes: 60, targetWords: 8000, totalWords: 100, topic: { idea: "", count: 5, options: [], selected: "" } };
+    w.aiPlan = { setting: "", outline: "", detail: "", examples: [], charsPerChapter: 2000, shortChars: 1000, shortTotal: 8000, detailN: 20, episodes: 60, targetWords: 8000, totalWords: 100, totalCh: 500, topic: { idea: "", count: 5, options: [], selected: "" } };
   }
   if(!Array.isArray(w.aiPlan.examples)) w.aiPlan.examples = [];
   if(w.aiPlan.channel === undefined) w.aiPlan.channel = "any";
@@ -2819,6 +2820,7 @@ function aiFlowPlan(){
   if(w.aiPlan.detailN === undefined) w.aiPlan.detailN = 20;
   if(w.aiPlan.episodes === undefined) w.aiPlan.episodes = 60;
   if(w.aiPlan.totalWords === undefined) w.aiPlan.totalWords = 100;
+  if(w.aiPlan.totalCh === undefined) w.aiPlan.totalCh = 500;
   if(!w.aiPlan.topic || typeof w.aiPlan.topic !== "object") w.aiPlan.topic = { idea: "", count: 5, options: [], selected: "" };
   if(w.aiPlan.tpl === undefined) w.aiPlan.tpl = "";
   aiFlowTopicNormalize(w.aiPlan);
@@ -3101,6 +3103,8 @@ function saveAiFlowPlan(){
   if(!p.targetWords) p.targetWords = p.shortTotal || 8000;
   var twNEl = document.getElementById("aiFlowTotalWords");
   if(twNEl){ var twN = parseFloat(twNEl.value); if(!isNaN(twN) && twN > 0) p.totalWords = twN; }
+  var tcEl = document.getElementById("aiFlowTotalCh");
+  if(tcEl){ var tc = parseInt(tcEl.value, 10); if(!isNaN(tc) && tc > 0) p.totalCh = tc; }
   p.channel = aiFlowChannel || "any";
   persist();
 }
@@ -3137,6 +3141,10 @@ function loadAiFlowPlan(){
   if(nwRow) nwRow.style.display = edType === "novel" ? "flex" : "none";
   var nwElLoad = document.getElementById("aiFlowTotalWords");
   if(nwElLoad) nwElLoad.value = p && p.totalWords ? p.totalWords : 100;
+  var tcRow = document.getElementById("aiFlowTotalChRow");
+  if(tcRow) tcRow.style.display = edType === "novel" ? "flex" : "none";
+  var tcElLoad = document.getElementById("aiFlowTotalCh");
+  if(tcElLoad) tcElLoad.value = p && p.totalCh ? p.totalCh : 500;
   var brRow = document.getElementById("aiFlowBodyRangeRow");
   if(brRow) brRow.style.display = isShort ? "none" : "flex";
   document.getElementById("aiFlowChars").value = p ? (p.charsPerChapter || 2000) : 2000;
@@ -3259,6 +3267,8 @@ document.getElementById("aiFlowTargetWords").addEventListener("input", function(
 });
 var aiFlowTotalWordsEl = document.getElementById("aiFlowTotalWords");
 if(aiFlowTotalWordsEl) aiFlowTotalWordsEl.addEventListener("change", function(){ saveAiFlowPlan(); });
+var aiFlowTotalChEl = document.getElementById("aiFlowTotalCh");
+if(aiFlowTotalChEl) aiFlowTotalChEl.addEventListener("change", function(){ saveAiFlowPlan(); });
 document.querySelectorAll(".ai-flow-tab").forEach(function(t){
   t.addEventListener("click", function(){ saveAiFlowPlan(); setAiFlowStep(this.getAttribute("data-step")); });
 });
@@ -4610,12 +4620,14 @@ function aiFlowBuildBase(p, opts){
       parts.push("【目标篇幅】这是短篇小说，正文目标约 " + twBase + " 字（只算正文，不含设定、大纲、细纲和导语），每章约 " + perCh + " 字（约 " + chN + " 章）。设定、大纲、细纲的章节数量必须与这个量级匹配：既不要按长篇铺开写成十几二十章，也不要压缩成一两章；每章按 " + perCh + " 字左右来安排，单章不要明显超出这个字数。这必须是一篇写完的完整故事：开头、发展、转折、高潮、结局都要在目标字数内写完，最后必须落到明确结局（人物目标有结果、核心矛盾有答案），不许停在半截，也不许用悬念或「未完待续」收尾。");
     }
   }
-  /* 长篇：把「预计完本字数（万）」告诉 AI，设定/大纲/支线按这个总篇幅铺 */
+  /* 长篇：把「预计完本字数（万）」「预计章节」告诉 AI，设定/大纲/支线按这个总篇幅铺 */
   if(edType === "novel"){
     var twNovel = parseFloat((p && p.totalWords) || 0) || 100;
     var perChN = parseInt((p && p.charsPerChapter) || 0, 10) || 2000;
-    var chNN = Math.max(1, Math.round(twNovel * 10000 / perChN));
-    parts.push("【目标篇幅】这是长篇小说，正文预计完本约 " + twNovel + " 万字（只算正文，不含设定、大纲、细纲），每章约 " + perChN + " 字，全书约 " + chNN + " 章。设定里的人物数量、势力阵营、主线阶段和支线安排，都要撑得起 " + chNN + " 章、" + twNovel + " 万字的容量：主线分阶段推进，主要支线有起有收，不要写成短篇的单线结构，也不要把后面卷的情节提前在开头用完。");
+    var inferredCh = Math.max(1, Math.round(twNovel * 10000 / perChN));
+    var totalChN = parseInt((p && p.totalCh) || 0, 10);
+    if(!(totalChN > 0)) totalChN = inferredCh;
+    parts.push("【目标篇幅】这是长篇小说，正文预计完本约 " + twNovel + " 万字（只算正文，不含设定、大纲、细纲），每章约 " + perChN + " 字，全书共 " + totalChN + " 章（按字数推算约 " + inferredCh + " 章）。设定里的人物数量、势力阵营、主线阶段和支线安排，都要撑得起 " + totalChN + " 章、" + twNovel + " 万字的容量：主线分阶段贯穿到最后一章，主要支线有起有收，不要写成短篇的单线结构，也不要把后面卷的情节提前在开头用完。无论本次只生成其中哪一段章节，这段都不是全书结局：主线和核心矛盾要延续到后面的章节，不许在这一段里把故事写完、收束结局。");
   }
   /* 世界观一致性：防止仙侠/古代题材冒出屏幕、手机、二维码这类现代物件（用户实测踩过） */
   parts.push("【世界观一致性（硬性）】这个世界的器物、称谓、制度必须自洽，写完一句先自查：这句话里的东西，这个世界有吗？没有就换成这个世界有的。\n"
@@ -4802,9 +4814,18 @@ document.getElementById("aiFlowGenDetail").addEventListener("click", async funct
   }
   var shortEndBlock = (edType === "short")
     ? ("\n【短篇要写完】这是完整的一篇短篇小说：第 " + b.end + " " + UZ() + "必须是结局" + UZ() + "，把主线收掉——人物的目标要有结果、核心矛盾要有答案，最后一" + UZ() + "不要留续集钩子或悬念。\n") : "";
+  var novelRangeBlock = "";
+  if(edType === "novel"){
+    var _tw = parseFloat((p && p.totalWords) || 0) || 100;
+    var _pc = parseInt((p && p.charsPerChapter) || 0, 10) || 2000;
+    var _tc = parseInt((p && p.totalCh) || 0, 10);
+    if(!(_tc > 0)) _tc = Math.max(1, Math.round(_tw * 10000 / _pc));
+    var restFrom = b.end + 1;
+    novelRangeBlock = "\n【长篇分段推进】全书共 " + _tc + " 章，本次只排第 " + b.start + " 到第 " + b.end + " 章" + (restFrom <= _tc ? "（后面还有第 " + restFrom + " 到第 " + _tc + " 章）" : "") + "。这批章节只是长篇里的一段推进，不是结局：核心矛盾和主线悬念要留到后面章节继续展开，不许在第 " + b.end + " 章把主线收掉、写成大结局或完结，也不要把后面卷的情节提前用完。\n";
+  }
   var res = await aiFlowGenerate("AI 生成细纲",
     "你是资深" + kind + "编剧/作者。只输出每章细纲，禁止照搬例文语句，不要多余说明。",
-    base + refEpBlock + shortEndBlock + "\n\n请为《" + w.title + "》创作第 " + b.start + " " + UZ() + "到第 " + b.end + " " + UZ() + "的细纲（共 " + (b.end - b.start + 1) + " " + UZ() + "）。\n【已有正文进度】\n" + progressLines + halfNote + "\n**必须按以下格式输出，每" + UZ() + "单独一段，" + UZ() + "号从第 " + b.start + " " + UZ() + "连续写到第 " + b.end + " " + UZ() + "，不要从第 1 " + UZ() + "重新编号**：\n【第" + b.start + UZ() + "】本" + UZ() + "核心事件……\n【第" + (b.start + 1) + UZ() + "】本" + UZ() + "核心事件……\n每" + UZ() + "细纲 60~120 字，包含：本" + UZ() + "要推进的事件、冲突或反转、出场人物与目的、结尾钩子。直接输出：");
+    base + refEpBlock + novelRangeBlock + shortEndBlock + "\n\n请为《" + w.title + "》创作第 " + b.start + " " + UZ() + "到第 " + b.end + " " + UZ() + "的细纲（共 " + (b.end - b.start + 1) + " " + UZ() + "）。\n【已有正文进度】\n" + progressLines + halfNote + "\n**必须按以下格式输出，每" + UZ() + "单独一段，" + UZ() + "号从第 " + b.start + " " + UZ() + "连续写到第 " + b.end + " " + UZ() + "，不要从第 1 " + UZ() + "重新编号**：\n【第" + b.start + UZ() + "】本" + UZ() + "核心事件……\n【第" + (b.start + 1) + UZ() + "】本" + UZ() + "核心事件……\n每" + UZ() + "细纲 60~120 字，包含：本" + UZ() + "要推进的事件、冲突或反转、出场人物与目的、结尾钩子。直接输出：");
   if(res){
     p.detail = res;
     document.getElementById("aiFlowDetailText").value = res;
