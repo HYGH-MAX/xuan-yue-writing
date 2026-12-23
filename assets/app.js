@@ -3293,14 +3293,14 @@ document.getElementById("aiFlowExInput").addEventListener("change", function(){
         (window.xywx.readDocText ? window.xywx.readDocText(p) : Promise.resolve({ ok: false })).then(function(res){
           var txt = res && res.ok ? String(res.text || "") : "";
           if(!txt){ aiFlowStatus("「" + file.name + "」解析失败：" + (res && res.error || "无内容") + "（旧版 .doc 复杂排版可能提取不全，建议另存为 .docx 或 .txt）", true); }
-          else { pl.examples.push({ name: file.name, text: txt.slice(0, 30000) }); }
+          else { pl.examples.push({ name: file.name, text: String(txt || "") }); }
           finish();
         }).catch(function(){ finish(); });
       }else{
         var rd = new FileReader();
         rd.onload = function(){
           var txt = String(rd.result || "");
-          pl.examples.push({ name: file.name, text: txt.slice(0, 30000) });
+          pl.examples.push({ name: file.name, text: txt });
           finish();
         };
         rd.readAsText(file, "utf-8");
@@ -3543,6 +3543,36 @@ function aiFlowExampleMap(p){
   });
   return "【参考例文逐段骨架（" + (mode === "exact" ? "1:1" : "高仿") + " 对照用，全文共 " + paras.length + " 段，下面均匀列出 " + lines.length + " 段）】\n" + lines.join("\n");
 }
+/* 长篇例文分层抽样：不只是开头，按 开头 / 中段均匀 / 结尾 取片段，
+   让模型看得到全书的起承转合；短于预算则整篇给。 */
+function aiFlowExampleSample(text, per){
+  var t = String(text || "").replace(/\r/g, "");
+  if(t.length <= per) return t.trim();
+  var slots = t.length > per * 8 ? 4 : 3;
+  var seg = Math.floor(per / slots);
+  var fracs = slots === 4 ? [0, 0.34, 0.67, 0.98] : [0, 0.5, 0.99];
+  var out = [], used = 0, L = t.length;
+  fracs.forEach(function(fr, i){
+    if(used >= per) return;
+    var isLast = i === fracs.length - 1;
+    var start = isLast ? Math.max(0, L - seg) : Math.min(Math.floor(fr * L), L - seg);
+    var piece = isLast ? t.slice(start).trim() : t.slice(start, start + seg).trim();
+    if(!piece) return;
+    var label = i === 0 ? "【开头】" : i === fracs.length - 1 ? "【结尾】" : "【全文约" + Math.round(fr * 100) + "%处】";
+    var one = label + piece;
+    var room = per - used;
+    if(one.length > room){
+      if(isLast){
+        var bodyRoom = Math.max(20, room - label.length);
+        one = label + piece.slice(piece.length - bodyRoom);
+      }else{
+        one = one.slice(0, room);
+      }
+    }
+    out.push(one); used += one.length;
+  });
+  return out.join("\n\n");
+}
 function aiFlowExamplesText(){
   var p = aiFlowPlan();
   if(!p || !p.examples || !p.examples.length) return "";
@@ -3560,12 +3590,13 @@ function aiFlowExamplesText(){
       if(tLines.length) return "【参考剧本分集骨架（" + (mode === "exact" ? "1:1" : "高仿") + " 对照用，共 " + usEx.length + " 集）】\n" + tLines.join("\n");
     }
   }
-  var budget = mode === "exact" ? 12000 : mode === "mimic" ? 8000 : 6000;
-  var per = mode === "exact" ? 6000 : mode === "mimic" ? 2500 : 1500;
+  var isNovel = edType === "novel";
+  var budget = mode === "exact" ? (isNovel ? 16000 : 12000) : mode === "mimic" ? (isNovel ? 10000 : 8000) : (isNovel ? 7000 : 6000);
+  var per = mode === "exact" ? (isNovel ? 7000 : 6000) : mode === "mimic" ? (isNovel ? 3500 : 2500) : (isNovel ? 2500 : 1500);
   var out = [];
   p.examples.forEach(function(ex){
     if(out.length >= budget) return;
-    var seg = String(ex.text || "").replace(/\r/g, "").trim().slice(0, per);
+    var seg = aiFlowExampleSample(ex.text, per);
     if(!seg) return;
     if(out.length + seg.length > budget) seg = seg.slice(0, budget - out.length);
     out.push("【例文：" + ex.name + "】\n" + seg);
