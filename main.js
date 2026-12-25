@@ -481,8 +481,16 @@ ipcMain.handle('ai:test-conn', async (_e, cfg) => {
       64, 30000);
     if (!res.ok) {
       let detail = '';
-      try { detail = (await res.text()).slice(0, 200); } catch (e) {}
-      return { ok: false, error: 'HTTP ' + res.status + ' ' + detail };
+      try {
+        const raw = await res.text();
+        detail = raw.slice(0, 200);
+        try {
+          const j = JSON.parse(raw);
+          if(j && j.error && j.error.message) detail = String(j.error.message);
+          else if(j && typeof j.message === 'string') detail = j.message;
+        } catch (e2) {}
+      } catch (e) {}
+      return { ok: false, error: 'HTTP ' + res.status + (detail ? '：' + detail : '') };
     }
     const data = await res.json();
     const text = aiExtractText(cfg.kind, data) || '';
@@ -500,11 +508,20 @@ ipcMain.handle('ai:chat', async (_e, payload) => {
     const res = await aiFetch(
       { kind: payload.kind, baseUrl: payload.baseUrl, apiKey: payload.apiKey, model: payload.model || '',
         messages: payload.messages || [] },
-      maxT, 180000);
+      maxT, 360000);
     if (!res.ok) {
       let detail = '';
-      try { detail = (await res.text()).slice(0, 300); } catch (e) {}
-      return { ok: false, error: 'HTTP ' + res.status + ' ' + detail };
+      try {
+        const raw = await res.text();
+        detail = raw.slice(0, 300);
+        /* 服务端返回的是 {"error":{"message":"..."}} 这种结构时，直接取人话，别把整段 JSON 丢给用户 */
+        try {
+          const j = JSON.parse(raw);
+          if(j && j.error && j.error.message) detail = String(j.error.message);
+          else if(j && typeof j.message === 'string') detail = j.message;
+        } catch (e2) {}
+      } catch (e) {}
+      return { ok: false, error: 'HTTP ' + res.status + (detail ? '：' + detail : ''), status: res.status };
     }
     const data = await res.json();
     const text = aiExtractText(payload.kind, data) || '';
@@ -519,7 +536,7 @@ ipcMain.handle('ai:chat', async (_e, payload) => {
       completionTokens: usage.completion_tokens || 0
     };
   } catch (err) {
-    return { ok: false, error: aiErrMsg(err, payload.baseUrl, '请求超时（180 秒）：服务无响应，请确认本地服务已启动、或检查网络与 Key。') };
+    return { ok: false, error: aiErrMsg(err, payload.baseUrl, '请求超时（360 秒）：服务无响应。长提示词（百万字例文、整章正文）会更慢，可稍后重试；若一直被限流请换模型或等额度重置。') };
   }
 });
 
