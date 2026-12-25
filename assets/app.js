@@ -2225,9 +2225,12 @@ document.getElementById("aiTestBtn").addEventListener("click", function(){
       return null;
     }).catch(function(){ fillModelDatalist([]); return null; });
   }
-  /* 本地 DSH：点测试连接就先自检一遍，没装/没开就顺手拉起来 */
+  /* 本地服务：点测试连接就先自检一遍，没装/没开就顺手拉起来 */
+  var isWb = cfg.kind === "local" && /:(8933|8931)\b/.test(cfg.baseUrl);
+  var needWb = isWb && window.xywx.wbDetect;
   var needDsh = cfg.kind === "local" && window.xywx.dshDetect && /:(8326|18326)\b/.test(cfg.baseUrl);
-  var listPromise = (needDsh ? ensureDshRuntime() : Promise.resolve(true))
+  var pre = needWb ? ensureWbRuntime() : (needDsh ? ensureDshRuntime() : Promise.resolve(true));
+  var listPromise = pre
     .then(function(){ return ensureAiKey(document.getElementById("aiProviderSel").value); })
     .then(fetchModelsOnce);
   listPromise.then(function(models){
@@ -2328,6 +2331,42 @@ function ensureDshRuntime(){
     return false;
   }).then(function(v){ __dshBusy = null; return v; }, function(e){ __dshBusy = null; return false; });
   return __dshBusy;
+}
+
+var __wbBusy = null;
+function ensureWbRuntime(){
+  if(__wbBusy) return __wbBusy;
+  if(!window.xywx || !window.xywx.wbDetect) return Promise.resolve(true);
+  __wbBusy = window.xywx.wbDetect().then(function(d){
+    if(d && d.port){
+      dshSetHint("已检测到 WorkBuddy 桥接（127.0.0.1:8933），正在汇总模型…", "ok");
+      return true;
+    }
+    if(!d || !d.hasBridge){
+      dshSetHint("软件目录里没找到自带的桥接（bridge/），安装包可能不完整，重新解压一次。");
+      return false;
+    }
+    if(!d.hasCli){
+      dshSetHint("本机还没装 CodeBuddy CLI：装好并在终端跑一次 codebuddy → /login，桥接才有模型可调。");
+      return false;
+    }
+    dshSetHint("WorkBuddy 桥接没启动，正在后台拉起…");
+    return window.xywx.wbStart().then(function(s0){
+      if(!s0 || !s0.ok){
+        dshSetHint("桥接启动失败：" + ((s0 && s0.error) || "未知原因"));
+        return false;
+      }
+      return window.xywx.wbWait({ timeoutSec: 40 }).then(function(w){
+        if(w && w.ok){ dshSetHint("WorkBuddy 桥接已自动启动（127.0.0.1:8933）。", "ok"); return true; }
+        dshSetHint("桥接进程起来了，但 8933 端口还没通，稍等再点一次测试连接。");
+        return false;
+      });
+    });
+  }).catch(function(){
+    dshSetHint("检测 WorkBuddy 桥接时出错，可稍后重试。");
+    return false;
+  }).then(function(v){ __wbBusy = null; return v; }, function(e){ __wbBusy = null; return false; });
+  return __wbBusy;
 }
 
 document.getElementById("aiDshStart").addEventListener("click", function(){

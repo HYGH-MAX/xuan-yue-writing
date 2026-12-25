@@ -698,6 +698,92 @@ ipcMain.handle('dsh:install', async () => {
   }
 });
 
+/* ------------------------------------------------------------------
+ * WorkBuddy 桥接（8933，OpenAI 兼容）
+ * 桥接代码自带在软件目录 bridge/ 里，用 Electron 内置的 Node 跑（ELECTRON_RUN_AS_NODE=1），
+ * 所以换电脑只要解压软件、装好并登录 CodeBuddy CLI，点「测试连接」就能自动拉起，不用另装 node。
+ * ------------------------------------------------------------------ */
+let wbChild = null;
+
+function wbBridgeDir() {
+  const cands = [
+    path.join(__dirname, 'bridge'),
+    path.join(process.resourcesPath || '', 'app', 'bridge'),
+    path.join(__dirname, '..', 'workbuddy-mcp'),
+  ];
+  for (const d of cands) {
+    try { if (fs.existsSync(path.join(d, 'chat-server.js'))) return d; } catch (e) {}
+  }
+  return '';
+}
+
+function codebuddyCliPath() {
+  const home = require('os').homedir();
+  const cands = [
+    path.join(home, '.codebuddy-cli', 'node_modules', '.bin', 'codebuddy.cmd'),
+    path.join(home, '.codebuddy-cli', 'node_modules', '@tencent-ai', 'codebuddy-code', 'bin', 'codebuddy'),
+  ];
+  for (const p of cands) {
+    try { if (fs.existsSync(p)) return p; } catch (e) {}
+  }
+  return '';
+}
+
+ipcMain.handle('wb:detect', async () => {
+  const dir = wbBridgeDir();
+  const cli = codebuddyCliPath();
+  return {
+    port: await portOpen(8933),
+    mcp: await portOpen(8931),
+    bridge: dir,
+    hasBridge: Boolean(dir),
+    cli,
+    hasCli: Boolean(cli),
+    child: Boolean(wbChild && wbChild.exitCode === null),
+  };
+});
+
+ipcMain.handle('wb:start', async () => {
+  try {
+    if (await portOpen(8933)) return { ok: true, already: true };
+    const dir = wbBridgeDir();
+    if (!dir) return { ok: false, error: '软件目录里没找到自带的桥接（bridge/），安装包可能不完整，重新解压一次' };
+    if (!codebuddyCliPath()) {
+      return { ok: false, needCli: true, error: '本机还没装 CodeBuddy CLI：装好后在终端跑一次 codebuddy 再 /login，桥接才有模型可调' };
+    }
+    const { spawn } = require('child_process');
+    wbChild = spawn(process.execPath, [path.join(dir, 'chat-server.js')], {
+      cwd: dir,
+      windowsHide: true,
+      stdio: 'ignore',
+      env: Object.assign({}, process.env, {
+        ELECTRON_RUN_AS_NODE: '1',
+        WB_CHAT_PORT: '8933',
+        WB_CHAT_HOST: '127.0.0.1',
+      }),
+    });
+    wbChild.on('exit', () => { wbChild = null; });
+    wbChild.on('error', () => { wbChild = null; });
+    return { ok: true, started: true, dir };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+});
+
+ipcMain.handle('wb:wait', async (_e, payload) => {
+  const timeoutSec = Math.max(5, Math.min(120, Number(payload && payload.timeoutSec) || 30));
+  const deadline = Date.now() + timeoutSec * 1000;
+  while (Date.now() < deadline) {
+    if (await portOpen(8933)) return { ok: true };
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  return { ok: false, error: '等待 ' + timeoutSec + ' 秒桥接仍未就绪' };
+});
+
+app.on('will-quit', () => {
+  if (wbChild) { try { wbChild.kill(); } catch (e) {} wbChild = null; }
+});
+
 ipcMain.handle('ai:test-conn', async (_e, cfg) => {
   try {
     const res = await aiFetch(

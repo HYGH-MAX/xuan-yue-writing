@@ -1,0 +1,7 @@
+{
+  "name": "xywx-workbuddy-bridge",
+  "private": true,
+  "version": "1.0.0",
+  "description": "《炫阅写作》自带的 WorkBuddy 桥接（OpenAI 兼容 8933），由主进程用 Electron 内置 Node 拉起，不依赖外部 node.exe",
+  "main": "chat-server.js"
+}
