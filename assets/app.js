@@ -2066,7 +2066,7 @@ function fillAiSettings(){
   var kind = null;
   AI_PROVIDERS.forEach(function(p){ if(p.id === sel.value) kind = p.kind; });
   if(kind !== "gemini" && kind !== "anthropic"){
-    loadModelsFor(sel.value).then(function(models){
+    ensureAiKey(sel.value).then(function(){ return loadModelsFor(sel.value); }).then(function(models){
       if(models && models.length){
         var mi = document.getElementById("aiModel");
         if(!mi.value) mi.value = models[0];
@@ -2099,7 +2099,7 @@ function probeAiLocal(){
           hint.className = "ai-local-hint ok";
           hint.textContent = "已在本机检测到服务（" + host + ":" + port + "），可以直接生成。";
           /* 服务可达且已填 Key：自动加载模型，模型名可直接下拉选择 */
-          loadModelsFor(id).then(function(models){
+          ensureAiKey(id).then(function(){ return loadModelsFor(id); }).then(function(models){
             if(models && models.length){
               var mi = document.getElementById("aiModel");
               if(!mi.value) mi.value = models[0];
@@ -2235,12 +2235,34 @@ document.getElementById("aiTestBtn").addEventListener("click", function(){
       var head = (reply === "连接成功") ? "连接成功" : "连接成功：" + reply;
       var extra = loadedCount > 0 ? "（已加载 " + loadedCount + " 个模型，可在模型名下拉选择）" : "";
       msg.textContent = head + extra;
+      /* 测试通了就把当前表单直接存下来，不用再单独点「保存 AI 设置」 */
+      var curId = document.getElementById("aiProviderSel").value;
+      persistAiConfig(curId, { silent: true }).then(function(ok){
+        if(ok) msg.textContent = msg.textContent + "，设置已自动保存";
+      });
     }
     else { msg.className = "ai-test-msg err"; msg.textContent = "连接失败：" + (r.error || "未知错误"); }
   }).catch(function(err){
     msg.className = "ai-test-msg err"; msg.textContent = "连接失败：" + err.message;
   });
 });
+
+/* 本地服务免手填：DSH 网关的 api-key 明文本机就有，为空时自动取来填上 */
+function ensureAiKey(id){
+  var kind = null;
+  AI_PROVIDERS.forEach(function(p){ if(p.id === id) kind = p.kind; });
+  if(kind !== "local") return Promise.resolve();
+  var keyEl = document.getElementById("aiKey");
+  if(!keyEl || keyEl.value.trim()) return Promise.resolve();
+  if(!window.xywx || !window.xywx.aiLocalKey) return Promise.resolve();
+  return window.xywx.aiLocalKey({ baseUrl: document.getElementById("aiBaseUrl").value.trim() }).then(function(r){
+    if(r && r.ok && r.key){
+      keyEl.value = r.key;
+      var hint = document.getElementById("aiLocalHint");
+      if(hint){ hint.className = "ai-local-hint ok"; hint.textContent = "已自动填入本机密钥（" + (r.source || "本地文件") + "）。"; }
+    }
+  }).catch(function(){});
+}
 
 var __aiModels = {};
 function escAiHtml(s){ return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
@@ -2295,14 +2317,22 @@ function loadModelsFor(id){
   }).catch(function(){ return []; });
 }
 
-document.getElementById("aiSaveBtn").addEventListener("click", function(){
-  var id = document.getElementById("aiProviderSel").value;
+/* 保存当前表单里的 AI 配置（点「保存 AI 设置」和测试连接成功后都走这里） */
+function persistAiConfig(id, opts){
+  var silent = !!(opts && opts.silent);
   var def = null;
   AI_PROVIDERS.forEach(function(p){ if(p.id === id) def = p; });
-  if(!def) return;
+  if(!def) return Promise.resolve(false);
+  var mEl = document.getElementById("aiModel");
+  var mVal = mEl ? mEl.value.trim() : "";
+  if(!mVal){
+    // 模型名空着（列表没拉到时可能被清空）就用原配置里的，别把好配置写成空
+    mVal = (aiConfig[id] && aiConfig[id].model) || def.model || "";
+    if(mEl) mEl.value = mVal;
+  }
   aiConfig[id] = {
     baseUrl: document.getElementById("aiBaseUrl").value.trim(),
-    model: document.getElementById("aiModel").value.trim(),
+    model: mVal,
     key: document.getElementById("aiKey").value.trim()
   };
   var rows = AI_PROVIDERS.map(function(x){
@@ -2314,13 +2344,18 @@ document.getElementById("aiSaveBtn").addEventListener("click", function(){
       api_key: c.key !== undefined ? c.key : x.key
     };
   });
-  if(!window.xywx || !window.xywx.aiSaveConfig){ toast("当前环境不支持保存 AI 设置"); return; }
-  window.xywx.aiSaveConfig(rows).then(function(ok){
+  if(!window.xywx || !window.xywx.aiSaveConfig){ if(!silent) toast("当前环境不支持保存 AI 设置"); return Promise.resolve(false); }
+  return window.xywx.aiSaveConfig(rows).then(function(ok){
     aiConfigLoaded = true;
     try { localStorage.setItem("aiActiveProvider", id); localStorage.setItem(AI_MODE_KEY, def.kind === "local" ? "local" : "online"); } catch(e){}
-    toast(ok ? "AI 设置已保存" : "AI 设置保存失败");
+    if(!silent) toast(ok ? "AI 设置已保存" : "AI 设置保存失败");
     if(ok) scheduleAutoLearn(6000);
-  });
+    return ok;
+  }).catch(function(){ return false; });
+}
+
+document.getElementById("aiSaveBtn").addEventListener("click", function(){
+  persistAiConfig(document.getElementById("aiProviderSel").value);
 });
 
 /* ---- AI 生成面板 ---- */

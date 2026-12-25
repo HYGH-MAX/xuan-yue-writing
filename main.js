@@ -495,6 +495,21 @@ ipcMain.handle('ai:list-models', async (_e, cfg) => {
   }
 });
 
+/* 本地服务免手填：DSH 网关的密钥以明文躺在 ~/.dsh/openai-gateway/api-key，直接读给前端用 */
+ipcMain.handle('ai:local-key', async (_e, cfg) => {
+  try {
+    const base = String((cfg && cfg.baseUrl) || '');
+    if (!/:(8326|18326)\b/.test(base)) return { ok: false, key: '', source: '' };
+    const p = path.join(require('os').homedir(), '.dsh', 'openai-gateway', 'api-key');
+    if (!fs.existsSync(p)) return { ok: false, key: '', source: '' };
+    const key = fs.readFileSync(p, 'utf8').trim();
+    if (!key) return { ok: false, key: '', source: '' };
+    return { ok: true, key, source: p };
+  } catch (err) {
+    return { ok: false, key: '', source: '' };
+  }
+});
+
 ipcMain.handle('ai:test-conn', async (_e, cfg) => {
   try {
     const res = await aiFetch(
