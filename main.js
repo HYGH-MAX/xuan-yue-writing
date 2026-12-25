@@ -510,6 +510,194 @@ ipcMain.handle('ai:local-key', async (_e, cfg) => {
   }
 });
 
+/* ------------------------------------------------------------------
+ * DeepSeek Harness（DSH）自动检测 / 启动 / 安装
+ * 本地 8326 网关是 DSH 里的「免费渠道包」插件提供的，所以顺序是：
+ *   端口通 → 用；没通但装了 DSH → 后台拉起来等它就绪；没装 → 下官方安装包静默装。
+ * 官方更新清单：https://download.deepseek.com/dsh-desk/feeds/win-x64/stable.yml
+ * ------------------------------------------------------------------ */
+const DSH_FEED_URL = 'https://download.deepseek.com/dsh-desk/feeds/win-x64/stable.yml';
+const DSH_EXE = 'DeepSeek Harness.exe';
+const DSH_UNINSTALL_REG = ['HKCU', 'HKLM'];
+
+function portOpen(port, host) {
+  return new Promise((resolve) => {
+    let done = false;
+    const sock = require('net').connect({ host: host || '127.0.0.1', port });
+    const finish = (v) => { if (done) return; done = true; try { sock.destroy(); } catch (e) {} resolve(v); };
+    sock.setTimeout(1200);
+    sock.once('connect', () => finish(true));
+    sock.once('timeout', () => finish(false));
+    sock.once('error', () => finish(false));
+  });
+}
+
+function dshExeCandidates() {
+  const out = [];
+  const push = (p) => { if (p && out.indexOf(p) < 0) out.push(path.normalize(p)); };
+  const pf = process.env.ProgramFiles;
+  const pf86 = process.env['ProgramFiles(x86)'];
+  const local = process.env.LOCALAPPDATA;
+  if (pf) push(path.join(pf, 'DeepSeek Harness', DSH_EXE));
+  if (pf86) push(path.join(pf86, 'DeepSeek Harness', DSH_EXE));
+  if (local) push(path.join(local, 'Programs', 'DeepSeek Harness', DSH_EXE));
+  push('D:\\DSH\\' + DSH_EXE);
+  push('D:\\DeepSeek Harness\\' + DSH_EXE);
+  // 自定义安装盘只能靠注册表的 InstallLocation / DisplayIcon 找
+  try {
+    const { execFileSync } = require('child_process');
+    for (const root of DSH_UNINSTALL_REG) {
+      try {
+        const txt = execFileSync('reg', ['query', root + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', '/s', '/f', 'DeepSeek Harness'], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
+        const norm = String(txt).replace(/\r/g, '');
+        let m = norm.match(/InstallLocation\s+REG_\w+\s+(.+)/);
+        if (m && m[1].trim()) push(path.join(m[1].trim(), DSH_EXE));
+        m = norm.match(/DisplayIcon\s+REG_\w+\s+(.+?\.exe)/);
+        if (m && m[1].trim()) push(m[1].trim().replace(/^"|"$/g, ''));
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return out.filter((p) => { try { return fs.existsSync(p); } catch (e) { return false; } });
+}
+
+function dshRunning() {
+  try {
+    const { execFileSync } = require('child_process');
+    const txt = execFileSync('tasklist', ['/FI', 'IMAGENAME eq ' + DSH_EXE], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
+    return /DeepSeek Harness\.exe/i.test(String(txt));
+  } catch (e) { return false; }
+}
+
+function dshVersionOf(exe) {
+  try {
+    const vf = path.join(path.dirname(exe), 'version');
+    if (fs.existsSync(vf)) return fs.readFileSync(vf, 'utf8').trim();
+  } catch (e) {}
+  return '';
+}
+
+ipcMain.handle('dsh:detect', async () => {
+  const port = await portOpen(8326);
+  const exes = dshExeCandidates();
+  return {
+    installed: exes.length > 0,
+    exe: exes[0] || '',
+    version: exes[0] ? dshVersionOf(exes[0]) : '',
+    running: dshRunning(),
+    port,
+    relay: await portOpen(18326),
+  };
+});
+
+ipcMain.handle('dsh:start', async () => {
+  try {
+    const exes = dshExeCandidates();
+    if (!exes.length) return { ok: false, error: '没找到 DeepSeek Harness 的安装位置' };
+    const { spawn } = require('child_process');
+    const child = spawn(exes[0], [], { detached: true, stdio: 'ignore', cwd: path.dirname(exes[0]) });
+    child.unref();
+    return { ok: true, exe: exes[0] };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+});
+
+/* 等 8326 网关起来（DSH 启动 + 插件加载需要时间） */
+ipcMain.handle('dsh:wait', async (_e, payload) => {
+  const timeoutSec = Math.max(10, Math.min(300, Number(payload && payload.timeoutSec) || 90));
+  const deadline = Date.now() + timeoutSec * 1000;
+  while (Date.now() < deadline) {
+    if (await portOpen(8326)) return { ok: true, waitedSec: Math.round((timeoutSec * 1000 - (deadline - Date.now())) / 1000) };
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return { ok: false, error: '等待 ' + timeoutSec + ' 秒后 8326 网关仍未启动' };
+});
+
+function parseFeedYml(text) {
+  const out = {};
+  const v = String(text || '').match(/^version:\s*(\S+)/m);
+  if (v) out.version = v[1];
+  // 折叠写法 url: >-\n  https://...  ，也可能直接 url: https://...
+  const u = String(text || '').match(/url:\s*(?:>-?\s*)?(?:\r?\n\s*)?(\S+)/);
+  if (u) out.url = u[1];
+  const s = String(text || '').match(/sha512:\s*(?:>-?\s*)?(?:\r?\n\s*)?(\S+)/);
+  if (s) out.sha512 = s[1];
+  const z = String(text || '').match(/size:\s*(\d+)/);
+  if (z) out.size = Number(z[1]);
+  return out;
+}
+
+function httpDownload(url, dest, onProgress) {
+  return new Promise((resolve, reject) => {
+    const go = (u, left) => {
+      let req;
+      const mod = u.startsWith('https:') ? require('https') : require('http');
+      req = mod.get(u, { headers: { 'User-Agent': 'xuan-yue-writing' }, timeout: 120000 }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && left > 0) {
+          res.resume();
+          return go(new URL(res.headers.location, u).toString(), left - 1);
+        }
+        if (res.statusCode !== 200) { res.resume(); return reject(new Error('下载失败 HTTP ' + res.statusCode)); }
+        const total = Number(res.headers['content-length'] || 0);
+        let received = 0;
+        const hash = require('crypto').createHash('sha512');
+        const ws = fs.createWriteStream(dest);
+        res.on('data', (chunk) => {
+          received += chunk.length;
+          hash.update(chunk);
+          try { ws.write(chunk); } catch (e) {}
+          if (onProgress && total) onProgress({ received, total, percent: Math.min(100, Math.round(received / total * 100)) });
+        });
+        res.on('end', () => ws.end());
+        ws.on('finish', () => resolve({ sha512: hash.digest('base64'), bytes: received, total }));
+        ws.on('error', reject);
+        res.on('error', reject);
+      });
+      req.on('timeout', () => { try { req.destroy(new Error('下载超时')); } catch (e) {} });
+      req.on('error', reject);
+    };
+    go(url, 5);
+  });
+}
+
+ipcMain.handle('dsh:install', async () => {
+  const send = (p) => { try { if (mainWindow) mainWindow.webContents.send('dsh:install-progress', p); } catch (e) {} };
+  try {
+    send({ phase: 'meta' });
+    const feedRes = await fetch(DSH_FEED_URL, { headers: { 'User-Agent': 'xuan-yue-writing' } });
+    if (!feedRes.ok) return { ok: false, error: '取官方更新清单失败：HTTP ' + feedRes.status };
+    const meta = parseFeedYml(await feedRes.text());
+    if (!meta.url) return { ok: false, error: '官方清单里没有找到安装包地址' };
+    const setup = path.join(app.getPath('temp'), 'dsh-setup-' + (meta.version || 'latest') + '.exe');
+    send({ phase: 'download', received: 0, total: meta.size || 0, percent: 0 });
+    const got = await httpDownload(meta.url, setup, (p) => send({ phase: 'download', ...p }));
+    send({ phase: 'verify' });
+    if (meta.sha512 && got.sha512 !== meta.sha512) {
+      try { fs.rmSync(setup, { force: true }); } catch (e) {}
+      return { ok: false, error: '安装包校验不通过（sha512 不匹配），已删除，请稍后重试或手动安装' };
+    }
+    send({ phase: 'install' });
+    const { spawn } = require('child_process');
+    const code = await new Promise((resolve) => {
+      const p = spawn(setup, ['/S'], { windowsHide: true, stdio: 'ignore' });
+      p.on('close', (c) => resolve(c));
+      p.on('error', () => resolve(-1));
+      setTimeout(() => resolve(-2), 15 * 60 * 1000);
+    });
+    const exes = dshExeCandidates();
+    if (!exes.length) return { ok: false, error: '安装程序退出码 ' + code + '，但仍没找到 DeepSeek Harness（可能需要手动完成安装）' };
+    send({ phase: 'start' });
+    try {
+      const child = spawn(exes[0], [], { detached: true, stdio: 'ignore', cwd: path.dirname(exes[0]) });
+      child.unref();
+    } catch (e) {}
+    send({ phase: 'done', version: meta.version || '', exe: exes[0] });
+    return { ok: true, version: meta.version || '', exe: exes[0], setup };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+});
+
 ipcMain.handle('ai:test-conn', async (_e, cfg) => {
   try {
     const res = await aiFetch(

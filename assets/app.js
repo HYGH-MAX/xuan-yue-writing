@@ -2211,9 +2211,9 @@ document.getElementById("aiTestBtn").addEventListener("click", function(){
   /* OpenAI 兼容服务：先尝试拉模型列表（如 dsh 网关），模型框为空则自动填入首个模型 */
   var modelInput = document.getElementById("aiModel");
   var loadedCount = 0;
-  var listPromise = Promise.resolve(null);
-  if(window.xywx.aiListModels && cfg.kind !== "gemini" && cfg.kind !== "anthropic"){
-    listPromise = window.xywx.aiListModels(cfg).then(function(lr){
+  function fetchModelsOnce(){
+    if(!(window.xywx.aiListModels && cfg.kind !== "gemini" && cfg.kind !== "anthropic")) return Promise.resolve(null);
+    return window.xywx.aiListModels(cfg).then(function(lr){
       if(lr.ok && lr.models && lr.models.length){
         fillModelDatalist(lr.models);
         cacheModels(document.getElementById("aiProviderSel").value + "|" + cfg.baseUrl, lr.models);
@@ -2225,8 +2225,17 @@ document.getElementById("aiTestBtn").addEventListener("click", function(){
       return null;
     }).catch(function(){ fillModelDatalist([]); return null; });
   }
+  /* 本地 DSH：点测试连接就先自检一遍，没装/没开就顺手拉起来 */
+  var needDsh = cfg.kind === "local" && window.xywx.dshDetect && /:(8326|18326)\b/.test(cfg.baseUrl);
+  var listPromise = (needDsh ? ensureDshRuntime() : Promise.resolve(true))
+    .then(function(){ return ensureAiKey(document.getElementById("aiProviderSel").value); })
+    .then(fetchModelsOnce);
   listPromise.then(function(models){
-    if(models && models.length && !cfg.model) cfg.model = models[0];
+    /* 表单是点击那一刻拍的快照，自动填的密钥/模型要在这里重新读一次，否则会拿空 Key 去请求 */
+    cfg.baseUrl = document.getElementById("aiBaseUrl").value.trim() || cfg.baseUrl;
+    cfg.apiKey = document.getElementById("aiKey").value.trim();
+    cfg.model = document.getElementById("aiModel").value.trim();
+    if(!cfg.model && models && models.length) cfg.model = models[0];
     return window.xywx.aiTest(cfg);
   }).then(function(r){
     if(r.ok){
@@ -2265,6 +2274,112 @@ function ensureAiKey(id){
 }
 
 var __aiModels = {};
+/* ---------- 本地 DSH（DeepSeek Harness）：自动检测 / 启动 / 安装 ---------- */
+function dshSetHint(txt, cls){
+  var h = document.getElementById("aiLocalHint");
+  if(h){ h.className = "ai-local-hint" + (cls ? " " + cls : ""); h.textContent = txt; }
+}
+function dshShowButtons(start, install){
+  var s = document.getElementById("aiDshStart");
+  var i = document.getElementById("aiDshInstall");
+  if(s) s.style.display = start ? "inline-flex" : "none";
+  if(i) i.style.display = install ? "inline-flex" : "none";
+}
+var __dshBusy = null;
+function ensureDshRuntime(){
+  if(__dshBusy) return __dshBusy;
+  if(!window.xywx || !window.xywx.dshDetect) return Promise.resolve(true);
+  __dshBusy = window.xywx.dshDetect().then(function(d){
+    if(d && d.port){
+      dshShowButtons(false, false);
+      dshSetHint("已检测到 DeepSeek Harness 网关（127.0.0.1:8326），正在汇总模型…", "ok");
+      return true;
+    }
+    if(d && d.installed){
+      dshShowButtons(false, false);
+      if(d.running){
+        dshSetHint("DeepSeek Harness 已在本机运行，正在等 8326 网关就绪（插件加载要一会儿）…");
+        return window.xywx.dshWait({ timeoutSec: 90 }).then(function(w){
+          if(w && w.ok){ dshSetHint("8326 网关已就绪。", "ok"); return true; }
+          dshSetHint("DeepSeek Harness 在跑，但 8326 网关没起来：多半是「免费渠道包」插件没装或没启用，去 DSH 插件页看看。");
+          return false;
+        });
+      }
+      dshSetHint("本机已装 DeepSeek Harness" + (d.version ? "（" + d.version + "）" : "") + "，正在后台启动…");
+      return window.xywx.dshStart().then(function(s0){
+        if(!s0 || !s0.ok){
+          dshSetHint("启动失败：" + ((s0 && s0.error) || "未知原因") + "，可点下面按钮重试。");
+          dshShowButtons(true, false);
+          return false;
+        }
+        dshSetHint("已在后台启动 DeepSeek Harness，等 8326 网关就绪…");
+        return window.xywx.dshWait({ timeoutSec: 120 }).then(function(w){
+          if(w && w.ok){ dshSetHint("DeepSeek Harness 已自动启动，8326 网关就绪。", "ok"); return true; }
+          dshSetHint("DeepSeek Harness 启动了，但 8326 还没通：等它把「免费渠道包」插件加载完，再点一次测试连接。");
+          return false;
+        });
+      });
+    }
+    dshShowButtons(false, true);
+    dshSetHint("本机没装 DeepSeek Harness。点下面按钮，我用官方源（download.deepseek.com）下载并静默安装，约 300MB，装完自动启动。");
+    return false;
+  }).catch(function(){
+    dshSetHint("检测 DeepSeek Harness 时出错，可稍后重试。");
+    return false;
+  }).then(function(v){ __dshBusy = null; return v; }, function(e){ __dshBusy = null; return false; });
+  return __dshBusy;
+}
+
+document.getElementById("aiDshStart").addEventListener("click", function(){
+  var btn = this;
+  btn.disabled = true;
+  dshSetHint("正在启动 DeepSeek Harness…");
+  window.xywx.dshStart().then(function(s0){
+    btn.disabled = false;
+    if(!s0 || !s0.ok){ dshSetHint("启动失败：" + ((s0 && s0.error) || "未知原因")); return; }
+    return window.xywx.dshWait({ timeoutSec: 120 }).then(function(w){
+      if(w && w.ok){ dshShowButtons(false, false); dshSetHint("DeepSeek Harness 已启动，8326 网关就绪，点「测试连接」继续。", "ok"); }
+      else dshSetHint("已启动，但 8326 还没通：插件加载要一会儿，稍等再点测试连接。");
+    });
+  }).catch(function(){ btn.disabled = false; dshSetHint("启动出错，可重试。"); });
+});
+
+var __dshProgressBound = false;
+document.getElementById("aiDshInstall").addEventListener("click", function(){
+  var btn = this;
+  btn.disabled = true;
+  if(!__dshProgressBound && window.xywx.dshOnProgress){
+    __dshProgressBound = true;
+    window.xywx.dshOnProgress(function(p){
+      if(!p) return;
+      if(p.phase === "download"){
+        var rec = (p.received / 1048576).toFixed(0);
+        var tot = (p.total / 1048576).toFixed(0);
+        dshSetHint("正在下载官方安装包… " + (p.percent || 0) + "%" + (p.total ? "（" + rec + " / " + tot + " MB）" : "") + "，可以继续写稿，装完我会提示。");
+      } else if(p.phase === "verify"){
+        dshSetHint("下载完成，正在校验安装包…");
+      } else if(p.phase === "install"){
+        dshSetHint("正在静默安装 DeepSeek Harness…");
+      } else if(p.phase === "start"){
+        dshSetHint("安装完成，正在启动…");
+      }
+    });
+  }
+  dshSetHint("准备下载官方安装包…");
+  window.xywx.dshInstall().then(function(r){
+    btn.disabled = false;
+    if(!r || !r.ok){ dshSetHint("安装没成功：" + ((r && r.error) || "未知原因")); return; }
+    dshShowButtons(false, false);
+    dshSetHint("DeepSeek Harness " + (r.version || "") + " 已装好，正在等 8326 网关…");
+    return window.xywx.dshWait({ timeoutSec: 150 }).then(function(w){
+      if(w && w.ok) dshSetHint("装好了，8326 网关已就绪，点「测试连接」继续。", "ok");
+      else dshSetHint("装好了，但 8326 网关还没通：DSH 首次启动要登录，并把「免费渠道包」插件启用，弄好再点测试连接。");
+    });
+  }).catch(function(){
+    btn.disabled = false;
+    dshSetHint("安装过程出错了，可重试，或到官网手动装。");
+  });
+});
 function escAiHtml(s){ return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 function cacheModels(key, models){ __aiModels[key] = models || []; }
 function fillModelDatalist(models){
