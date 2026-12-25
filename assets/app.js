@@ -2205,7 +2205,8 @@ document.getElementById("aiTestBtn").addEventListener("click", function(){
   };
   var msg = document.getElementById("aiTestMsg");
   if(!cfg.baseUrl){ msg.className = "ai-test-msg err"; msg.textContent = "请先填写接口地址"; return; }
-  msg.className = "ai-test-msg"; msg.textContent = "连接中…";
+  msg.className = "ai-test-msg";
+  msg.textContent = cfg.kind === "local" ? "连接中…（本地网关汇总模型列表可能要十几秒，请稍候）" : "连接中…";
   if(!window.xywx || !window.xywx.aiTest){ msg.className = "ai-test-msg err"; msg.textContent = "当前环境不支持连接测试"; return; }
   /* OpenAI 兼容服务：先尝试拉模型列表（如 dsh 网关），模型框为空则自动填入首个模型 */
   var modelInput = document.getElementById("aiModel");
@@ -2262,7 +2263,12 @@ function fillModelDatalist(models){
     var matched = false;
     (models || []).forEach(function(m){ if(m === cur) matched = true; });
     sel.value = matched ? cur : "";
-    row.style.display = (models || []).length ? "flex" : "none";
+    // 一个都没拉到也把这一行露出来，否则用户以为软件没有模型下拉
+    if(!(models || []).length){
+      sel.innerHTML = '<option value="">（该服务未返回模型列表，可手填上方模型名）</option>';
+      sel.value = "";
+    }
+    row.style.display = "flex";
   }
 }
 document.getElementById("aiModelSel").addEventListener("change", function(){

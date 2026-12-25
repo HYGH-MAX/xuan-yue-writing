@@ -454,20 +454,42 @@ ipcMain.handle('ai:probe', async (_e, { host, port }) => {
 });
 
 /* 拉取模型列表（OpenAI 兼容协议适用；Gemini / Claude 协议无此接口） */
+/* 本地重型网关（DSH 免费渠道包）实测 /models 要 15 秒左右才汇总完，原来 10 秒超时会被掐断，
+   结果下拉整个不显示。这里放宽到 30 秒，并按「地址+协议」内存缓存 5 分钟，重复打开设置秒出。 */
+const __modelListCache = new Map();
+const __modelListInflight = new Map();
 ipcMain.handle('ai:list-models', async (_e, cfg) => {
   try {
     if (cfg.kind === 'gemini' || cfg.kind === 'anthropic') return { ok: false, models: [] };
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 10000);
-    const res = await fetch((String(cfg.baseUrl || '').replace(/\/+$/, '') + '/models'), {
-      headers: { ...(cfg.apiKey ? { 'Authorization': 'Bearer ' + cfg.apiKey } : {}) },
-      signal: ctrl.signal
-    });
-    clearTimeout(timer);
-    if (!res.ok) return { ok: false, models: [] };
-    const data = await res.json();
-    const models = ((data.data || []).map(m => m && m.id).filter(Boolean)) || [];
-    return { ok: true, models: models.slice(0, 1000) };
+    const base = String(cfg.baseUrl || '').replace(/\/+$/, '');
+    const ck = String(cfg.kind || '') + '|' + base;
+    const cached = __modelListCache.get(ck);
+    if (cached && Date.now() - cached.ts < 5 * 60 * 1000) return { ok: true, models: cached.models, cached: true };
+    // 设置页会同时从两处触发拉取，合并成一次请求，避免同一个 15 秒的网关被问两遍
+    if (__modelListInflight.has(ck)) return await __modelListInflight.get(ck);
+    const task = (async () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 30000);
+      try {
+        const res = await fetch(base + '/models', {
+          headers: { ...(cfg.apiKey ? { 'Authorization': 'Bearer ' + cfg.apiKey } : {}) },
+          signal: ctrl.signal
+        });
+        if (!res.ok) return { ok: false, models: [], status: res.status };
+        const data = await res.json();
+        const models = ((data.data || []).map(m => m && m.id).filter(Boolean)) || [];
+        if (models.length) __modelListCache.set(ck, { ts: Date.now(), models });
+        return { ok: true, models: models.slice(0, 1000) };
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+    __modelListInflight.set(ck, task);
+    try {
+      return await task;
+    } finally {
+      __modelListInflight.delete(ck);
+    }
   } catch (err) {
     return { ok: false, models: [] };
   }
